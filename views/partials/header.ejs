@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= typeof title !== 'undefined' ? title : 'POS' %> — Nexus POS</title>
+  <script>
+    (function () {
+      try {
+        if (localStorage.getItem('nexus_theme') === 'dark') {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="/static/css/style.css" rel="stylesheet">
+  <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+  <%- typeof extraHead !== 'undefined' ? extraHead : '' %>
+</head>
+<body class="<%= currentUser.is_authenticated ? 'with-sidebar' : '' %>">
+
+<% if (currentUser.is_authenticated) { %>
+<div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+<% } %>
+
+<% if (currentUser.is_authenticated && !currentUser.is_super_admin) { %>
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-brand">
+    <span class="brand-mark">N</span>
+    <span class="sidebar-brand-name"><%= currentUser.shop ? currentUser.shop.name : 'Nexus POS' %></span>
+  </div>
+
+  <nav class="sidebar-nav" aria-label="Primary navigation">
+    <div class="sidebar-section-label">Operations</div>
+
+    <a class="sidebar-link <%= currentPath.startsWith('/dashboard') ? 'active' : '' %>" href="/dashboard/">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
+        <rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
+      </svg>
+      Dashboard
+    </a>
+
+    <a class="sidebar-link <%= currentPath === '/sales' || currentPath === '/sales/' || currentPath.startsWith('/sales/mpesa') ? 'active' : '' %>" href="/sales/">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/>
+        <line x1="3" y1="6" x2="21" y2="6"/>
+        <path d="M16 10a4 4 0 0 1-8 0"/>
+      </svg>
+      Point of Sale
+    </a>
+
+    <a class="sidebar-link <%= currentPath.startsWith('/sessions') ? 'active' : '' %>" href="/sessions/">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <rect x="2" y="4" width="20" height="16" rx="2"/>
+        <line x1="2" y1="10" x2="22" y2="10"/>
+        <line x1="7" y1="15" x2="11" y2="15"/>
+      </svg>
+      Register Sessions
+    </a>
+
+    <a class="sidebar-link <%= currentPath.startsWith('/sales/history') || currentPath.startsWith('/sales/receipt') ? 'active' : '' %>" href="/sales/history">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+        <polyline points="14 2 14 8 20 8"/>
+        <line x1="8" y1="13" x2="16" y2="13"/>
+        <line x1="8" y1="17" x2="13" y2="17"/>
+      </svg>
+      Sales History
+    </a>
+
+    <a class="sidebar-link <%= currentPath.startsWith('/quotations') ? 'active' : '' %>" href="/quotations/">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>
+        <rect x="9" y="3" width="6" height="4" rx="1"/>
+        <line x1="9" y1="12" x2="15" y2="12"/>
+        <line x1="9" y1="16" x2="13" y2="16"/>
+      </svg>
+      Quotations
+    </a>
+
+    <div class="sidebar-section-label">Supply Chain</div>
+
+    <% if (currentUser.can_manage_inventory) { %>
+    <a class="sidebar-link <%= currentPath === '/inventory' || currentPath === '/inventory/' || currentPath.startsWith('/inventory/products') ? 'active' : '' %>" href="/inventory/">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+      </svg>
+      Inventory
+    </a>
+
+    <a class="sidebar-link <%= currentPath.startsWith('/inventory/moves') ? 'active' : '' %>" href="/inventory/moves">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <polyline points="17 1 21 5 17 9"/>
+        <path d="M3 11V9a4 4 0 0 1 4-4h14"/>
+        <polyline points="7 23 3 19 7 15"/>
+        <path d="M21 13v2a4 4 0 0 1-4 4H3"/>
+      </svg>
+      Stock Moves
+    </a>
+
+    <a class="sidebar-link <%= currentPath.startsWith('/purchases') ? 'active' : '' %>" href="/purchases/">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <rect x="1" y="3" width="15" height="13"/>
+        <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/>
+        <circle cx="5.5" cy="18.5" r="2.5"/>
+        <circle cx="18.5" cy="18.5" r="2.5"/>
+      </svg>
+      Purchases
+    </a>
+    <% } %>
+
+    <a class="sidebar-link <%= currentPath.startsWith('/inventory/customers') ? 'active' : '' %>" href="/inventory/customers">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+        <circle cx="12" cy="7" r="4"/>
+      </svg>
+      Customers
+    </a>
+
+    <% if (currentUser.can_view_reports || currentUser.is_owner) { %>
+    <div class="sidebar-section-label">Finance</div>
+    <% } %>
+
+    <% if (currentUser.can_view_reports) { %>
+    <a class="sidebar-link <%= currentPath.startsWith('/reports') ? 'active' : '' %>" href="/reports/">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/>
+        <line x1="6" y1="20" x2="6" y2="14"/><line x1="2" y1="20" x2="22" y2="20"/>
+      </svg>
+      Reports
+    </a>
+
+    <a class="sidebar-link <%= currentPath.startsWith('/expenses') ? 'active' : '' %>" href="/expenses/">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <line x1="12" y1="1" x2="12" y2="23"/>
+        <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+      </svg>
+      Expenses
+    </a>
+    <% } %>
+
+    <% if (currentUser.is_owner) { %>
+    <a class="sidebar-link <%= currentPath.startsWith('/billing') ? 'active' : '' %>" href="/billing/">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <rect x="2" y="5" width="20" height="14" rx="2"/>
+        <line x1="2" y1="10" x2="22" y2="10"/>
+      </svg>
+      Billing
+    </a>
+
+    <div class="sidebar-section-label">Settings</div>
+
+    <a class="sidebar-link <%= currentPath.startsWith('/inventory/branches') ? 'active' : '' %>" href="/inventory/branches">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+        <polyline points="9 22 9 12 15 12 15 22"/>
+      </svg>
+      Branches
+    </a>
+
+    <a class="sidebar-link <%= currentPath.startsWith('/inventory/users') ? 'active' : '' %>" href="/inventory/users">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+        <circle cx="9" cy="7" r="4"/>
+        <path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+      </svg>
+      Team
+    </a>
+
+    <a class="sidebar-link <%= currentPath.startsWith('/settings') ? 'active' : '' %>" href="/settings/">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+      </svg>
+      Settings
+    </a>
+    <% } %>
+  </nav>
+
+  <div class="sidebar-footer">
+    <div class="sidebar-user">
+      <div class="sidebar-avatar"><%= currentUser.username[0].toUpperCase() %></div>
+      <div class="sidebar-user-meta">
+        <div class="sidebar-username"><%= currentUser.username %></div>
+        <div class="sidebar-role"><%= currentUser.role.replace('_', ' ') %></div>
+      </div>
+    </div>
+    <div class="sidebar-actions">
+      <button type="button" class="sidebar-action-btn" id="themeToggle" aria-label="Toggle color theme">
+        <svg id="themeIcon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+        <span id="themeLabel">Dark</span>
+      </button>
+      <a href="/logout" class="sidebar-action-btn logout">Sign Out</a>
+    </div>
+    <div class="sidebar-credit">Hauzral Technologies</div>
+  </div>
+</aside>
+
+<% } else if (currentUser.is_authenticated && currentUser.is_super_admin) { %>
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-brand">
+    <span class="brand-mark">N</span>
+    <span class="sidebar-brand-name">Platform Admin</span>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="sidebar-section-label">Platform</div>
+    <a class="sidebar-link active" href="/admin/shops">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <rect x="2" y="7" width="20" height="14" rx="2"/>
+        <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>
+      </svg>
+      All Shops
+    </a>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="sidebar-actions">
+      <button type="button" class="sidebar-action-btn" id="themeToggle" aria-label="Toggle color theme">
+        <span id="themeLabel">Dark</span>
+      </button>
+      <a href="/logout" class="sidebar-action-btn logout">Sign Out</a>
+    </div>
+    <div class="sidebar-credit">Hauzral Technologies</div>
+  </div>
+</aside>
+<% } %>
+
+<div class="app-shell">
+  <div class="app-main">
+    <% if (currentUser.is_authenticated) { %>
+    <header class="topbar">
+      <button class="btn btn-outline-secondary btn-sm d-lg-none" id="sidebarToggle" aria-label="Open menu">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
+        </svg>
+      </button>
+      <span class="topbar-title"><%= typeof pageTitle !== 'undefined' ? pageTitle : '' %></span>
+      <div class="topbar-spacer"></div>
+      <div class="topbar-action"><%- typeof topbarAction !== 'undefined' ? topbarAction : '' %></div>
+    </header>
+    <% } %>
+
+    <main class="<%= typeof mainClass !== 'undefined' ? mainClass : 'page-content' %>">
+      <% if (typeof suppressFlash === 'undefined' || !suppressFlash) { %>
+        <% if (flashes && flashes.length > 0) { %>
+          <div class="mb-3">
+            <% flashes.forEach(function(msg) { %>
+              <div class="alert alert-<%= msg.category %> alert-dismissible fade show" role="alert">
+                <%= msg.message %>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+              </div>
+            <% }); %>
+          </div>
+        <% } %>
+      <% } %>

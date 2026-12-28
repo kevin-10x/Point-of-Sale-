@@ -1,0 +1,270 @@
+<%- include('../partials/header', { title: 'Register Sessions', pageTitle: 'Register Sessions' }) %>
+
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Register Sessions</h1>
+    <p class="page-subtitle">Manage POS shifts, cash float, drawer movements, and end-of-day Z-Reports.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="/sales/" class="btn btn-primary btn-sm">Open Point of Sale</a>
+  </div>
+</div>
+
+<% if (activeSession && activeSummary) { %>
+  <div class="kpi-strip">
+    <div class="kpi-cell">
+      <div class="kpi-label">Active Register</div>
+      <div class="kpi-value">Session #<%= activeSession.id %></div>
+      <div class="kpi-sub ok">Open since <%= formatDateTime(activeSession.opened_at, 'HH:mm') %></div>
+    </div>
+    <div class="kpi-cell">
+      <div class="kpi-label">Expected Drawer Cash</div>
+      <div class="kpi-value">KSh <%= formatMoney(activeSummary.expectedCash) %></div>
+      <div class="kpi-sub">Float KSh <%= formatMoney(activeSession.opening_balance) %></div>
+    </div>
+    <div class="kpi-cell">
+      <div class="kpi-label">Shift Revenue</div>
+      <div class="kpi-value">KSh <%= formatMoney(activeSummary.totalRevenue) %></div>
+      <div class="kpi-sub"><%= activeSummary.orderCount %> orders<% if (activeSummary.refundCount > 0) { %> · <%= activeSummary.refundCount %> refunded<% } %></div>
+    </div>
+    <div class="kpi-cell">
+      <div class="kpi-label">Cash Movements</div>
+      <div class="kpi-value">KSh <%= formatMoney(activeSummary.cashIn - activeSummary.cashOut) %></div>
+      <div class="kpi-sub">In KSh <%= formatMoney(activeSummary.cashIn) %> · Out KSh <%= formatMoney(activeSummary.cashOut) %></div>
+    </div>
+  </div>
+
+  <div class="row g-4 mb-4">
+    <div class="col-lg-5">
+      <div class="surface-card h-100">
+        <div class="surface-header">
+          <h2 class="surface-title">Cash In / Out</h2>
+          <a href="/sessions/<%= activeSession.id %>" class="btn btn-outline-secondary btn-sm">View Live Report</a>
+        </div>
+        <div class="surface-body">
+          <form method="post" action="/sessions/<%= activeSession.id %>/movement">
+            <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+            <div class="row g-3 mb-3">
+              <div class="col-sm-5">
+                <label class="form-label" for="moveType">Type</label>
+                <select class="form-select" id="moveType" name="type" required>
+                  <option value="in">Cash In</option>
+                  <option value="out">Cash Out</option>
+                </select>
+              </div>
+              <div class="col-sm-7">
+                <label class="form-label" for="moveAmount">Amount (KSh)</label>
+                <input type="number" step="1" min="1" class="form-control mono" id="moveAmount" name="amount" placeholder="0" required>
+              </div>
+              <div class="col-12">
+                <label class="form-label" for="moveReason">Reason</label>
+                <input type="text" class="form-control" id="moveReason" name="reason" placeholder="e.g. Change float top-up or petty cash" required>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-outline-secondary">Record Movement</button>
+          </form>
+
+          <% if (activeSummary.movements.length > 0) { %>
+            <hr style="border-color:var(--border); margin:18px 0;">
+            <div style="font-size:12px; font-weight:600; color:var(--text-muted); margin-bottom:8px;">Recent movements</div>
+            <div class="table-responsive">
+              <table class="table">
+                <tbody>
+                  <% activeSummary.movements.slice(0, 6).forEach(function(m) { %>
+                    <tr>
+                      <td>
+                        <span class="status-text <%= m.type === 'in' ? 'ok' : 'warn' %>">
+                          <%= m.type === 'in' ? 'Cash In' : 'Cash Out' %>
+                        </span>
+                      </td>
+                      <td><%= m.reason %></td>
+                      <td class="text-num"><%= m.type === 'in' ? '+' : '-' %><%= formatMoney(m.amount) %></td>
+                    </tr>
+                  <% }); %>
+                </tbody>
+              </table>
+            </div>
+          <% } %>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-7">
+      <div class="surface-card h-100">
+        <div class="surface-header">
+          <h2 class="surface-title">Close Register · Session #<%= activeSession.id %></h2>
+        </div>
+        <div class="surface-body">
+          <div class="row g-3 mb-3 pb-3" style="border-bottom:1px solid var(--border);">
+            <div class="col-6 col-sm-3">
+              <div style="font-size:12px; color:var(--text-muted);">Cash Sales</div>
+              <div class="mono fw-semibold">KSh <%= formatMoney(activeSummary.cashSales) %></div>
+            </div>
+            <div class="col-6 col-sm-3">
+              <div style="font-size:12px; color:var(--text-muted);">M-Pesa</div>
+              <div class="mono fw-semibold">KSh <%= formatMoney(activeSummary.mpesaSales) %></div>
+            </div>
+            <div class="col-6 col-sm-3">
+              <div style="font-size:12px; color:var(--text-muted);">Card</div>
+              <div class="mono fw-semibold">KSh <%= formatMoney(activeSummary.cardSales) %></div>
+            </div>
+            <div class="col-6 col-sm-3">
+              <div style="font-size:12px; color:var(--text-muted);">On Account</div>
+              <div class="mono fw-semibold">KSh <%= formatMoney(activeSummary.accountSales) %></div>
+            </div>
+          </div>
+
+          <form method="post" action="/sessions/<%= activeSession.id %>/close">
+            <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+            <div class="row g-3 mb-3">
+              <div class="col-sm-6">
+                <label class="form-label" for="countedCash">Counted Cash in Drawer (KSh)</label>
+                <input
+                  type="number"
+                  step="1"
+                  min="0"
+                  class="form-control mono"
+                  id="countedCash"
+                  name="closing_balance_counted"
+                  value="<%= Math.round(activeSummary.expectedCash) %>"
+                  data-expected="<%= activeSummary.expectedCash %>"
+                  required
+                >
+              </div>
+              <div class="col-sm-6">
+                <label class="form-label">Expected Variance</label>
+                <div class="form-control mono" id="variancePreview" style="background:var(--bg-subtle); border-color:var(--border);">
+                  KSh 0
+                </div>
+              </div>
+              <div class="col-12">
+                <label class="form-label" for="closeNotes">Closing notes (optional)</label>
+                <input type="text" class="form-control" id="closeNotes" name="notes" placeholder="Note any cash variance or shift handover details">
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Close Register</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+<% } else { %>
+  <div class="surface-card mb-4">
+    <div class="surface-header">
+      <h2 class="surface-title">Open a Register Shift</h2>
+      <span class="status-text muted">No active session</span>
+    </div>
+    <div class="surface-body">
+      <form method="post" action="/sessions/open">
+        <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+        <div class="row g-3 align-items-end">
+          <div class="col-md-3">
+            <label class="form-label" for="openingBalance">Opening Float (KSh)</label>
+            <input type="number" step="1" min="0" class="form-control mono" id="openingBalance" name="opening_balance" value="5000" required>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label" for="openBranch">Branch</label>
+            <select class="form-select" id="openBranch" name="branch_id">
+              <option value="">Main Shop</option>
+              <% branches.forEach(function(b) { %>
+                <option value="<%= b.id %>"><%= b.name %></option>
+              <% }); %>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="openNotes">Shift notes (optional)</label>
+            <input type="text" class="form-control" id="openNotes" name="notes" placeholder="e.g. Morning shift register">
+          </div>
+          <div class="col-md-2">
+            <button type="submit" class="btn btn-primary w-100">Open Register</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+<% } %>
+
+<div class="surface-card">
+  <div class="surface-header">
+    <h2 class="surface-title">Session History</h2>
+  </div>
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Session</th>
+          <th>Branch</th>
+          <th>Opened</th>
+          <th>Closed</th>
+          <th>Status</th>
+          <th class="text-num">Opening</th>
+          <th class="text-num">Revenue</th>
+          <th class="text-num">Variance</th>
+          <th class="text-end">Report</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (sessions.length === 0) { %>
+          <tr>
+            <td colspan="9" class="text-center py-4" style="color:var(--text-muted);">No register sessions recorded yet.</td>
+          </tr>
+        <% } %>
+        <% sessions.forEach(function(s) { %>
+          <tr>
+            <td class="mono fw-semibold">#<%= s.id %></td>
+            <td><%= s.branch ? s.branch.name : 'Main' %></td>
+            <td>
+              <div><%= formatDateTime(s.opened_at, 'DD MMM YYYY HH:mm') %></div>
+              <div style="font-size:12px; color:var(--text-muted);"><%= s.openedBy ? s.openedBy.username : '—' %></div>
+            </td>
+            <td>
+              <% if (s.closed_at) { %>
+                <div><%= formatDateTime(s.closed_at, 'DD MMM YYYY HH:mm') %></div>
+                <div style="font-size:12px; color:var(--text-muted);"><%= s.closedBy ? s.closedBy.username : '—' %></div>
+              <% } else { %>
+                <span style="color:var(--text-muted);">—</span>
+              <% } %>
+            </td>
+            <td>
+              <span class="status-text <%= s.status === 'open' ? 'ok' : 'muted' %>">
+                <%= s.status === 'open' ? 'Open' : 'Closed' %>
+              </span>
+            </td>
+            <td class="text-num">KSh <%= formatMoney(s.opening_balance) %></td>
+            <td class="text-num">KSh <%= formatMoney(s.summary.totalRevenue) %></td>
+            <td class="text-num">
+              <% if (s.status === 'closed' && s.cash_difference !== null) { %>
+                <span class="status-text <%= s.cash_difference === 0 ? 'ok' : (s.cash_difference < 0 ? 'err' : 'warn') %>">
+                  <%= s.cash_difference > 0 ? '+' : '' %><%= formatMoney(s.cash_difference) %>
+                </span>
+              <% } else { %>
+                <span style="color:var(--text-muted);">—</span>
+              <% } %>
+            </td>
+            <td class="text-end">
+              <a href="/sessions/<%= s.id %>" class="btn btn-outline-secondary btn-sm">Z-Report</a>
+            </td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const input = document.getElementById('countedCash');
+    const preview = document.getElementById('variancePreview');
+    if (!input || !preview) return;
+    const expected = Number(input.dataset.expected) || 0;
+    function update() {
+      const diff = Math.round((Number(input.value) || 0) - expected);
+      preview.textContent = (diff > 0 ? '+KSh ' : (diff < 0 ? '-KSh ' : 'KSh ')) + Math.abs(diff).toLocaleString('en-US');
+      preview.style.color = diff === 0 ? 'var(--ok)' : (diff < 0 ? 'var(--err)' : 'var(--warn)');
+    }
+    input.addEventListener('input', update);
+    update();
+  })();
+</script>
+
+<%- include('../partials/footer') %>

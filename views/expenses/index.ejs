@@ -1,0 +1,153 @@
+<%- include('../partials/header', { title: 'Expenses', pageTitle: 'Operating Expenses' }) %>
+
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Operating Expenses</h1>
+    <p class="page-subtitle">Track business overhead to see true Net Operating Profit alongside sales margin.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="/expenses/export" class="btn btn-outline-secondary btn-sm">Export CSV</a>
+    <a href="/reports/" class="btn btn-outline-secondary btn-sm">View Reports</a>
+  </div>
+</div>
+
+<div class="kpi-strip cols-3">
+  <div class="kpi-cell">
+    <div class="kpi-label">This Month Expenses</div>
+    <div class="kpi-value">KSh <%= formatMoney(totalMonthExpenses) %></div>
+    <div class="kpi-sub"><%= categoryBreakdown.length %> active categories</div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">Gross Profit (Month)</div>
+    <div class="kpi-value">KSh <%= formatMoney(grossProfit) %></div>
+    <div class="kpi-sub">Before operating expenses</div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">Net Operating Profit</div>
+    <div class="kpi-value" style="color:<%= netProfit >= 0 ? 'var(--ok)' : 'var(--err)' %>;">
+      KSh <%= formatMoney(netProfit) %>
+    </div>
+    <div class="kpi-sub <%= netProfit >= 0 ? 'ok' : 'err' %>">Gross Profit minus Expenses</div>
+  </div>
+</div>
+
+<div class="surface-card mb-4">
+  <div class="surface-header">
+    <h2 class="surface-title">Log Expense</h2>
+  </div>
+  <div class="surface-body">
+    <form method="post" action="/expenses/add">
+      <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+      <div class="row g-3 align-items-end">
+        <div class="col-md-2">
+          <label class="form-label" for="expDate">Date</label>
+          <input type="date" class="form-control" id="expDate" name="expense_date" value="<%= todayDate %>" required>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label" for="expCat">Category</label>
+          <select class="form-select" id="expCat" name="category">
+            <% categories.forEach(function(cat) { %>
+              <option value="<%= cat %>"><%= cat %></option>
+            <% }); %>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label" for="expDesc">Description</label>
+          <input type="text" class="form-control" id="expDesc" name="description" placeholder="e.g. Electricity token or packaging" required>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label" for="expMethod">Paid Via</label>
+          <select class="form-select" id="expMethod" name="payment_method">
+            <option value="cash">Cash</option>
+            <option value="mpesa">M-Pesa</option>
+            <option value="card">Card</option>
+            <option value="bank">Bank</option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label" for="expAmount">Amount (KSh)</label>
+          <input type="number" step="1" min="1" class="form-control mono" id="expAmount" name="amount" placeholder="0" required>
+        </div>
+        <div class="col-md-1">
+          <button type="submit" class="btn btn-primary w-100">Add</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="surface-card">
+      <div class="filter-bar">
+        <div class="segmented-tabs">
+          <a href="/expenses/?category=all" class="seg-btn <%= categoryFilter === 'all' ? 'active' : '' %>">All</a>
+          <% categories.forEach(function(cat) { %>
+            <a href="/expenses/?category=<%= encodeURIComponent(cat) %>" class="seg-btn <%= categoryFilter === cat ? 'active' : '' %>"><%= cat %></a>
+          <% }); %>
+        </div>
+      </div>
+      <div class="table-responsive">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Category</th>
+              <th>Description</th>
+              <th>Method</th>
+              <th class="text-num">Amount</th>
+              <th class="text-end">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% if (expenses.length === 0) { %>
+              <tr>
+                <td colspan="6" class="text-center py-4" style="color:var(--text-muted);">No expenses recorded for this filter.</td>
+              </tr>
+            <% } %>
+            <% expenses.forEach(function(e) { %>
+              <tr>
+                <td class="mono" style="font-size:12.5px;"><%= formatDateTime(e.expense_date, 'DD MMM YYYY') %></td>
+                <td class="fw-medium"><%= e.category %></td>
+                <td><%= e.description %></td>
+                <td><%= capitalize(e.payment_method) %></td>
+                <td class="text-num fw-semibold">KSh <%= formatMoney(e.amount) %></td>
+                <td class="text-end">
+                  <form method="post" action="/expenses/<%= e.id %>/delete" class="d-inline">
+                    <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+                    <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+                  </form>
+                </td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="surface-card">
+      <div class="surface-header">
+        <h2 class="surface-title">This Month by Category</h2>
+      </div>
+      <div class="table-responsive">
+        <table class="table">
+          <tbody>
+            <% if (categoryBreakdown.length === 0) { %>
+              <tr><td class="text-center py-4" style="color:var(--text-muted);">No expenses this month.</td></tr>
+            <% } %>
+            <% categoryBreakdown.forEach(function(row) { %>
+              <tr>
+                <td class="fw-medium"><%= row.category %></td>
+                <td class="text-num">KSh <%= formatMoney(row.total) %></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<%- include('../partials/footer') %>

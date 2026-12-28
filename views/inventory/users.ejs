@@ -1,0 +1,99 @@
+<%- include('../partials/header', { title: 'Team', pageTitle: 'Team & Roles' }) %>
+
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Team & Roles</h1>
+    <p class="page-subtitle">Control staff sign-in access and permissions across your shop.</p>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="surface-card">
+      <div class="surface-header">
+        <h2 class="surface-title">Add Team Member</h2>
+      </div>
+      <div class="surface-body">
+        <form method="post" action="/inventory/users/add">
+          <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+          <div class="mb-2">
+            <label class="form-label" for="username">Username</label>
+            <input type="text" id="username" name="username" class="form-control" placeholder="Username" required>
+          </div>
+          <div class="mb-2">
+            <label class="form-label" for="email">Email</label>
+            <input type="email" id="email" name="email" class="form-control" placeholder="email@example.com">
+          </div>
+          <div class="mb-2">
+            <label class="form-label" for="password">Password</label>
+            <input type="password" id="password" name="password" class="form-control" placeholder="Minimum 6 characters" minlength="6" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="role">Role</label>
+            <select id="role" name="role" class="form-select">
+              <option value="cashier">Cashier</option>
+              <option value="manager">Manager</option>
+              <option value="owner">Owner</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-primary w-100">Create Member</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="surface-card">
+      <div class="table-responsive">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Member</th>
+              <th>Role</th>
+              <th>Status</th>
+              <th style="text-align:right;">Manage</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% users.forEach(function(u) { %>
+            <tr>
+              <td>
+                <div class="fw-medium"><%= u.username %></div>
+                <div style="font-size:12px; color:var(--text-muted);"><%= u.email || 'No email' %></div>
+              </td>
+              <td>
+                <form method="post" action="/inventory/users/<%= u.id %>/role" class="d-inline-flex gap-1 align-items-center">
+                  <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+                  <select name="role" class="form-select form-select-sm" style="width:120px;">
+                    <option value="cashier" <%= u.role === 'cashier' ? 'selected' : '' %>>Cashier</option>
+                    <option value="manager" <%= u.role === 'manager' ? 'selected' : '' %>>Manager</option>
+                    <option value="owner" <%= u.role === 'owner' ? 'selected' : '' %>>Owner</option>
+                  </select>
+                  <button type="submit" class="btn btn-sm btn-outline-secondary">Save</button>
+                </form>
+              </td>
+              <td>
+                <span class="status-text <%= u.is_active ? 'ok' : 'muted' %>"><%= u.is_active ? 'Active' : 'Disabled' %></span>
+              </td>
+              <td style="text-align:right;">
+                <% if (u.id !== currentUser.id) { %>
+                <form method="post" action="/inventory/users/<%= u.id %>/toggle" class="d-inline">
+                  <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+                  <button type="submit" class="btn btn-sm <%= u.is_active ? 'btn-outline-danger' : 'btn-outline-secondary' %>">
+                    <%= u.is_active ? 'Disable' : 'Activate' %>
+                  </button>
+                </form>
+                <% } else { %>
+                <span style="font-size:12px; color:var(--text-muted);">Current user</span>
+                <% } %>
+              </td>
+            </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<%- include('../partials/footer') %>

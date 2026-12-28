@@ -1,0 +1,62 @@
+<%- include('../partials/header', { title: 'Sign In', mainClass: 'auth-bg', suppressFlash: true }) %>
+
+<div class="auth-shell">
+  <div class="auth-brand">
+    <span class="brand-mark">N</span>
+    <span class="sidebar-brand-name" style="font-size:16px;">Nexus POS</span>
+  </div>
+
+  <h1 class="auth-title">Sign in to your workspace</h1>
+  <p class="auth-subtitle">Enter your shop credentials to continue.</p>
+
+  <% if (flashes && flashes.length > 0) { %>
+    <% flashes.forEach(function(msg) { %>
+      <div class="alert alert-<%= msg.category %> mb-3"><%= msg.message %></div>
+    <% }); %>
+  <% } %>
+
+  <form method="post" action="/login" novalidate>
+    <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+    <div class="mb-3">
+      <label class="form-label" for="username">Username</label>
+      <input type="text" id="username" name="username" class="form-control" placeholder="e.g. kipkoech" autofocus required>
+    </div>
+    <div class="mb-4">
+      <label class="form-label" for="password">Password</label>
+      <input type="password" id="password" name="password" class="form-control" placeholder="Enter your password" required>
+    </div>
+    <button type="submit" class="btn btn-primary w-100 btn-lg">Sign In</button>
+  </form>
+
+  <div class="auth-demo-box">
+    <div style="font-family:var(--font-body); font-weight:600; color:var(--text-secondary); margin-bottom:6px;">
+      Demo accounts
+    </div>
+    <div class="auth-demo-row">
+      <span>Owner: kipkoech / password123</span>
+      <button type="button" class="btn btn-sm btn-outline-secondary" onclick="fillLogin('kipkoech','password123')">Use</button>
+    </div>
+    <div class="auth-demo-row">
+      <span>Cashier: cashier1 / password123</span>
+      <button type="button" class="btn btn-sm btn-outline-secondary" onclick="fillLogin('cashier1','password123')">Use</button>
+    </div>
+    <div class="auth-demo-row">
+      <span>Admin: admin / admin123</span>
+      <button type="button" class="btn btn-sm btn-outline-secondary" onclick="fillLogin('admin','admin123')">Use</button>
+    </div>
+  </div>
+
+  <p class="text-center mt-4 mb-0" style="font-size:13px; color:var(--text-muted);">
+    New business? <a href="/register">Register your shop</a>
+  </p>
+  <p class="text-center mt-2 mb-0 auth-credit">A product of Hauzral Technologies</p>
+</div>
+
+<script>
+  function fillLogin(u, p) {
+    document.getElementById('username').value = u;
+    document.getElementById('password').value = p;
+  }
+</script>
+
+<%- include('../partials/footer') %>

@@ -1,0 +1,205 @@
+<%
+  const topbarAction = `
+    <a href="/inventory/moves" class="btn btn-outline-secondary btn-sm">Stock Moves</a>
+    <a href="/inventory/export" class="btn btn-outline-secondary btn-sm">Export CSV</a>
+    <a href="/inventory/products/add" class="btn btn-primary btn-sm">Add Product</a>`;
+  const extraScripts = `
+    <script>
+      (function () {
+        const search = document.getElementById('invSearch');
+        const catFilter = document.getElementById('invCatFilter');
+        let lowOnly = false;
+        const lowBtn = document.getElementById('lowStockBtn');
+
+        function applyFilters() {
+          const q = (search?.value || '').trim().toLowerCase();
+          const cat = catFilter?.value || 'all';
+          document.querySelectorAll('#invTable tbody tr[data-inv-row]').forEach(row => {
+            const matchQ = !q || row.dataset.search.toLowerCase().includes(q);
+            const matchC = cat === 'all' || row.dataset.category === cat;
+            const matchL = !lowOnly || row.dataset.low === 'true';
+            row.style.display = matchQ && matchC && matchL ? '' : 'none';
+          });
+        }
+        search?.addEventListener('input', applyFilters);
+        catFilter?.addEventListener('change', applyFilters);
+        lowBtn?.addEventListener('click', () => {
+          lowOnly = !lowOnly;
+          lowBtn.classList.toggle('active', lowOnly);
+          applyFilters();
+        });
+
+        // Restock modal binding
+        const restockModal = document.getElementById('restockModal');
+        if (restockModal) {
+          restockModal.addEventListener('show.bs.modal', event => {
+            const btn = event.relatedTarget;
+            document.getElementById('restockForm').action = '/inventory/products/' + btn.dataset.id + '/restock';
+            document.getElementById('restockProductName').textContent = btn.dataset.name;
+            document.getElementById('restockCurrentStock').textContent = btn.dataset.stock;
+            document.getElementById('restockQty').value = '10';
+          });
+        }
+      })();
+    </script>`;
+%>
+<%- include('../partials/header', { title: 'Inventory', pageTitle: 'Inventory', topbarAction }) %>
+
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Inventory</h1>
+    <p class="page-subtitle"><%= products.length %> active products · <%= totalUnits %> total units on hand</p>
+  </div>
+</div>
+
+<!-- Valuation KPI Strip -->
+<section class="kpi-strip" aria-label="Inventory summary">
+  <div class="kpi-cell">
+    <div class="kpi-label">Active SKUs</div>
+    <div class="kpi-value"><%= products.length %></div>
+    <div class="kpi-sub"><%= categories.length %> categories</div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">Low stock alerts</div>
+    <div class="kpi-value" style="color:<%= lowStockCount > 0 ? 'var(--warn)' : 'var(--text)' %>;"><%= lowStockCount %></div>
+    <div class="kpi-sub">At or below threshold</div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">Stock cost value</div>
+    <div class="kpi-value">KSh <%= formatMoney(inventoryValue) %></div>
+    <div class="kpi-sub">At buying price</div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">Potential profit</div>
+    <div class="kpi-value" style="color:var(--ok);">KSh <%= formatMoney(potentialProfit) %></div>
+    <div class="kpi-sub">If current stock sells out</div>
+  </div>
+</section>
+
+<!-- Quick Add Category -->
+<div class="surface-card mb-4">
+  <div class="surface-body" style="padding:14px 20px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
+    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:13px; color:var(--text-secondary);">
+      <span style="font-weight:600; color:var(--text);">Categories:</span>
+      <% if (categories.length > 0) { %>
+        <span><%= categories.map(c => c.name).join(' · ') %></span>
+      <% } else { %>
+        <span style="color:var(--text-muted);">None yet</span>
+      <% } %>
+    </div>
+    <form method="post" action="/inventory/categories/add" class="d-flex gap-2">
+      <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+      <input type="text" name="name" class="form-control form-control-sm" placeholder="New category name" style="width:190px;" required>
+      <button class="btn btn-sm btn-outline-secondary" type="submit">Add Category</button>
+    </form>
+  </div>
+</div>
+
+<!-- Products Table -->
+<div class="surface-card">
+  <div class="filter-bar">
+    <div class="search-box">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
+      <input type="text" id="invSearch" class="form-control form-control-sm" placeholder="Search name or barcode">
+    </div>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <select id="invCatFilter" class="form-select form-select-sm" style="width:auto; min-width:150px;">
+        <option value="all">All categories</option>
+        <% categories.forEach(function(c) { %>
+        <option value="<%= c.id %>"><%= c.name %></option>
+        <% }); %>
+      </select>
+      <button type="button" id="lowStockBtn" class="seg-btn" style="border:1px solid var(--border-strong); background:var(--bg-surface);">
+        Low Stock Only
+      </button>
+    </div>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table" id="invTable">
+      <thead>
+        <tr>
+          <th>Product</th>
+          <th>Barcode</th>
+          <th>Category</th>
+          <th class="text-num">Buy Price</th>
+          <th class="text-num">Sell Price</th>
+          <th class="text-num">Margin</th>
+          <th class="text-num">Stock</th>
+          <th style="text-align:right; width:210px;">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (products.length > 0) { %>
+          <% products.forEach(function(p) { %>
+          <tr data-inv-row
+              data-search="<%= p.name %> <%= p.barcode || '' %>"
+              data-category="<%= p.category_id || '' %>"
+              data-low="<%= p.is_low_stock ? 'true' : 'false' %>">
+            <td class="fw-medium"><%= p.name %></td>
+            <td class="mono" style="color:var(--text-muted); font-size:12.5px;"><%= p.barcode || '—' %></td>
+            <td style="color:var(--text-secondary);"><%= p.category ? p.category.name : '—' %></td>
+            <td class="text-num">KSh <%= formatMoney(p.buying_price) %></td>
+            <td class="text-num" style="font-weight:600;">KSh <%= formatMoney(p.selling_price) %></td>
+            <td class="text-num" style="color:var(--ok);"><%= p.profit_margin.toFixed(0) %>%</td>
+            <td class="text-num">
+              <% if (p.stock_quantity === 0) { %>
+              <span class="status-text err">Out (0)</span>
+              <% } else if (p.is_low_stock) { %>
+              <span class="status-text warn">Low (<%= p.stock_quantity %>)</span>
+              <% } else { %>
+              <span><%= p.stock_quantity %></span>
+              <% } %>
+            </td>
+            <td style="text-align:right; white-space:nowrap;">
+              <button type="button" class="btn btn-sm btn-outline-secondary"
+                      data-bs-toggle="modal" data-bs-target="#restockModal"
+                      data-id="<%= p.id %>" data-name="<%= p.name %>" data-stock="<%= p.stock_quantity %>">Restock</button>
+              <a href="/inventory/products/<%= p.id %>/edit" class="btn btn-sm btn-outline-secondary ms-1">Edit</a>
+              <form method="post" action="/inventory/products/<%= p.id %>/delete" class="d-inline" onsubmit="return confirm('Deactivate this product?')">
+                <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+                <button type="submit" class="btn btn-sm btn-outline-danger ms-1">Remove</button>
+              </form>
+            </td>
+          </tr>
+          <% }); %>
+        <% } else { %>
+        <tr>
+          <td colspan="8" style="text-align:center; color:var(--text-muted); padding:3rem;">
+            No products yet. <a href="/inventory/products/add">Add your first product</a>
+          </td>
+        </tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Restock Modal -->
+<div class="modal fade" id="restockModal" tabindex="-1" aria-labelledby="restockModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <form class="modal-content" id="restockForm" method="post">
+      <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+      <div class="modal-header">
+        <h5 class="modal-title font-display" id="restockModalLabel" style="font-size:15px; font-weight:700;">Restock Product</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div style="font-weight:600;" id="restockProductName"></div>
+        <div style="font-size:12.5px; color:var(--text-muted); margin-bottom:14px;">
+          Current stock: <span class="mono" id="restockCurrentStock"></span> units
+        </div>
+        <label class="form-label" for="restockQty">Units to add</label>
+        <input type="number" id="restockQty" name="quantity" class="form-control mono" min="1" value="10" required>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-sm btn-primary">Add Stock</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<%- include('../partials/footer', { extraScripts }) %>

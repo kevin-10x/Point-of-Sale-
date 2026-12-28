@@ -1,0 +1,5 @@
+{
+  "name": "Nexus POS",
+  "description": "Multi-tenant Point of Sale application with inventory management, sales checkout, reporting, and M-Pesa billing.",
+  "requestFramePermissions": []
+}

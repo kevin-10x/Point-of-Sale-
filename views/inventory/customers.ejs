@@ -1,0 +1,198 @@
+<%
+  const extraScripts = `
+    <script>
+      (function () {
+        const search = document.getElementById('custSearch');
+        search?.addEventListener('input', () => {
+          const q = search.value.trim().toLowerCase();
+          document.querySelectorAll('#custTable tbody tr[data-cust]').forEach(row => {
+            row.style.display = !q || row.dataset.search.toLowerCase().includes(q) ? '' : 'none';
+          });
+        });
+        const modal = document.getElementById('editCustomerModal');
+        modal?.addEventListener('show.bs.modal', e => {
+          const b = e.relatedTarget;
+          document.getElementById('editCustForm').action = '/inventory/customers/' + b.dataset.id + '/edit';
+          document.getElementById('editCustName').value = b.dataset.name;
+          document.getElementById('editCustPhone').value = b.dataset.phone;
+          document.getElementById('editCustEmail').value = b.dataset.email;
+        });
+        const payModal = document.getElementById('payCustomerModal');
+        payModal?.addEventListener('show.bs.modal', e => {
+          const b = e.relatedTarget;
+          document.getElementById('payCustForm').action = '/inventory/customers/' + b.dataset.id + '/pay';
+          document.getElementById('payCustName').textContent = b.dataset.name;
+          document.getElementById('payCustDue').textContent = Number(b.dataset.due).toLocaleString('en-US');
+          const amt = document.getElementById('payCustAmount');
+          amt.value = Math.round(Number(b.dataset.due));
+          amt.max = b.dataset.due;
+        });
+      })();
+    </script>`;
+%>
+<%- include('../partials/header', { title: 'Customers', pageTitle: 'Customers' }) %>
+
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Customers</h1>
+    <p class="page-subtitle"><%= customers.length %> registered profiles · Customers earn 1 loyalty point per KSh 100 spent.</p>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="surface-card">
+      <div class="surface-header">
+        <h2 class="surface-title">Add Customer</h2>
+      </div>
+      <div class="surface-body">
+        <form method="post" action="/inventory/customers/add">
+          <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+          <div class="mb-2">
+            <label class="form-label" for="name">Full name</label>
+            <input type="text" id="name" name="name" class="form-control" placeholder="e.g. Amina Hassan" required>
+          </div>
+          <div class="mb-2">
+            <label class="form-label" for="phone">Phone</label>
+            <input type="text" id="phone" name="phone" class="form-control mono" placeholder="07XXXXXXXX">
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="email">Email</label>
+            <input type="email" id="email" name="email" class="form-control" placeholder="name@example.com">
+          </div>
+          <button type="submit" class="btn btn-primary w-100">Add Customer</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="surface-card">
+      <div class="filter-bar">
+        <div class="search-box">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input type="text" id="custSearch" class="form-control form-control-sm" placeholder="Search customer name or phone">
+        </div>
+      </div>
+      <div class="table-responsive">
+        <table class="table" id="custTable">
+          <thead>
+            <tr>
+              <th>Customer</th>
+              <th>Contact</th>
+              <th class="text-num">Orders</th>
+              <th class="text-num">Spent</th>
+              <th class="text-num">Points</th>
+              <th class="text-num">Balance Due</th>
+              <th style="text-align:right;">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% if (customers.length > 0) { %>
+              <% customers.forEach(function(c) { %>
+              <tr data-cust data-search="<%= c.name %> <%= c.phone %> <%= c.email %>">
+                <td class="fw-medium"><%= c.name %></td>
+                <td style="font-size:12.5px; color:var(--text-secondary);">
+                  <div class="mono"><%= c.phone || '—' %></div>
+                  <% if (c.email) { %><div style="color:var(--text-muted);"><%= c.email %></div><% } %>
+                </td>
+                <td class="text-num"><%= c.order_count %></td>
+                <td class="text-num">KSh <%= formatMoney(c.total_spent) %></td>
+                <td class="text-num" style="color:var(--accent); font-weight:600;"><%= c.loyalty_points %></td>
+                <td class="text-num">
+                  <% if ((c.balance_due || 0) > 0) { %>
+                    <span class="status-text warn">KSh <%= formatMoney(c.balance_due) %></span>
+                  <% } else { %>
+                    <span style="color:var(--text-muted);">—</span>
+                  <% } %>
+                </td>
+                <td style="text-align:right; white-space:nowrap;">
+                  <% if ((c.balance_due || 0) > 0) { %>
+                  <button type="button" class="btn btn-sm btn-primary me-1"
+                          data-bs-toggle="modal" data-bs-target="#payCustomerModal"
+                          data-id="<%= c.id %>" data-name="<%= c.name %>" data-due="<%= c.balance_due %>">Pay</button>
+                  <% } %>
+                  <button type="button" class="btn btn-sm btn-outline-secondary"
+                          data-bs-toggle="modal" data-bs-target="#editCustomerModal"
+                          data-id="<%= c.id %>" data-name="<%= c.name %>"
+                          data-phone="<%= c.phone || '' %>" data-email="<%= c.email || '' %>">Edit</button>
+                  <% if (currentUser.can_manage_inventory) { %>
+                  <form method="post" action="/inventory/customers/<%= c.id %>/delete" class="d-inline" onsubmit="return confirm('Remove this customer?')">
+                    <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+                    <button type="submit" class="btn btn-sm btn-outline-danger ms-1">Delete</button>
+                  </form>
+                  <% } %>
+                </td>
+              </tr>
+              <% }); %>
+            <% } else { %>
+            <tr>
+              <td colspan="7" style="text-align:center; color:var(--text-muted); padding:3rem;">No customers yet.</td>
+            </tr>
+            <% } %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Customer Modal -->
+<div class="modal fade" id="editCustomerModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <form class="modal-content" id="editCustForm" method="post">
+      <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+      <div class="modal-header">
+        <h5 class="modal-title font-display" style="font-size:15px; font-weight:700;">Edit Customer</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-2">
+          <label class="form-label" for="editCustName">Name</label>
+          <input type="text" id="editCustName" name="name" class="form-control" required>
+        </div>
+        <div class="mb-2">
+          <label class="form-label" for="editCustPhone">Phone</label>
+          <input type="text" id="editCustPhone" name="phone" class="form-control mono">
+        </div>
+        <div>
+          <label class="form-label" for="editCustEmail">Email</label>
+          <input type="email" id="editCustEmail" name="email" class="form-control">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-sm btn-primary">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Record Payment Modal -->
+<div class="modal fade" id="payCustomerModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <form class="modal-content" id="payCustForm" method="post">
+      <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+      <div class="modal-header">
+        <h5 class="modal-title font-display" style="font-size:15px; font-weight:700;">Record Payment</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="fw-semibold" id="payCustName"></div>
+        <div style="font-size:12.5px; color:var(--text-muted); margin-bottom:14px;">
+          Balance due: KSh <span class="mono" id="payCustDue"></span>
+        </div>
+        <label class="form-label" for="payCustAmount">Payment amount (KSh)</label>
+        <input type="number" id="payCustAmount" name="amount" class="form-control mono" min="1" step="1" required>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-sm btn-primary">Record Payment</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<%- include('../partials/footer', { extraScripts }) %>

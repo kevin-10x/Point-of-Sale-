@@ -1,0 +1,78 @@
+<%- include('../partials/header', { title: 'Branches', pageTitle: 'Branches' }) %>
+
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Branches</h1>
+    <p class="page-subtitle">Manage your retail locations and toggle availability at checkout.</p>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="surface-card">
+      <div class="surface-header">
+        <h2 class="surface-title">Add Branch</h2>
+      </div>
+      <div class="surface-body">
+        <form method="post" action="/inventory/branches/add">
+          <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+          <div class="mb-2">
+            <label class="form-label" for="name">Branch name</label>
+            <input type="text" id="name" name="name" class="form-control" placeholder="e.g. Westlands Branch" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="address">Address</label>
+            <input type="text" id="address" name="address" class="form-control" placeholder="Street or shopping centre">
+          </div>
+          <button type="submit" class="btn btn-primary w-100">Add Branch</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="surface-card">
+      <div class="table-responsive">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Branch</th>
+              <th>Address</th>
+              <th>Status</th>
+              <th style="text-align:right;">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% if (branches.length > 0) { %>
+              <% branches.forEach(function(b) { %>
+              <tr>
+                <td class="fw-medium"><%= b.name %></td>
+                <td style="color:var(--text-secondary);"><%= b.address || '—' %></td>
+                <td>
+                  <span class="status-text <%= b.is_active ? 'ok' : 'muted' %>"><%= b.is_active ? 'Active' : 'Inactive' %></span>
+                </td>
+                <td style="text-align:right;">
+                  <% if (currentUser.is_owner) { %>
+                  <form method="post" action="/inventory/branches/<%= b.id %>/toggle" class="d-inline">
+                    <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+                    <button type="submit" class="btn btn-sm btn-outline-secondary">
+                      <%= b.is_active ? 'Disable' : 'Activate' %>
+                    </button>
+                  </form>
+                  <% } %>
+                </td>
+              </tr>
+              <% }); %>
+            <% } else { %>
+            <tr>
+              <td colspan="4" style="text-align:center; color:var(--text-muted); padding:3rem;">No branches added yet.</td>
+            </tr>
+            <% } %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<%- include('../partials/footer') %>

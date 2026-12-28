@@ -1,0 +1,160 @@
+<%- include('../partials/header', { title: `Receipt #${sale.id}`, pageTitle: `Receipt #${sale.id}` }) %>
+
+<div class="row justify-content-center">
+  <div class="col-md-6 col-lg-5">
+    <div class="receipt-stage mb-4">
+      <div class="receipt-printer-slot no-print" aria-hidden="true"></div>
+      <div class="receipt-paper receipt-animated" id="receipt">
+        <div class="receipt-head">
+          <% if (sale.status !== 'refunded') { %>
+          <svg class="receipt-stamp no-print" viewBox="0 0 44 44" aria-hidden="true">
+            <circle cx="22" cy="22" r="20"/>
+            <path d="M14 22.5l5.5 5.5 10.5-11"/>
+          </svg>
+          <% } %>
+          <div class="receipt-shop"><%= shop.name %></div>
+          <% if (shop.address) { %>
+          <div style="font-size:12.5px; color:var(--text-muted); margin-top:4px;"><%= shop.address %></div>
+          <% } %>
+          <% if (shop.phone) { %>
+          <div class="mono" style="font-size:12px; color:var(--text-muted);"><%= shop.phone %></div>
+          <% } %>
+        </div>
+
+      <% if (sale.status === 'refunded') { %>
+      <div class="alert alert-danger mb-3" style="text-align:center; font-weight:600;">
+        Refunded — stock restored
+      </div>
+      <% } %>
+
+      <div class="d-flex justify-content-between mb-3" style="font-size:12.5px; color:var(--text-muted);">
+        <span class="mono">Receipt #<%= sale.id %></span>
+        <span class="mono"><%= formatDateTime(sale.created_at, 'DD MMM YYYY HH:mm') %></span>
+      </div>
+
+      <table class="table table-sm mb-0">
+        <thead>
+          <tr>
+            <th style="padding-left:0; background:transparent;">Item</th>
+            <th class="text-num" style="background:transparent;">Qty</th>
+            <th class="text-num" style="padding-right:0; background:transparent;">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% sale.items.forEach(function(item, idx) { %>
+          <tr class="receipt-item-row" style="--row-index:<%= idx %>;">
+            <td style="padding:8px 0; border-bottom:1px solid var(--border);">
+              <div style="font-weight:500;"><%= item.product ? item.product.name : 'Item' %></div>
+              <div class="mono" style="font-size:11.5px; color:var(--text-muted);">KSh <%= formatMoney(item.selling_price) %></div>
+            </td>
+            <td class="text-num" style="padding:8px 0; border-bottom:1px solid var(--border);"><%= item.quantity %></td>
+            <td class="text-num" style="padding:8px 0; border-bottom:1px solid var(--border); font-weight:600;">
+              KSh <%= formatMoney(item.subtotal) %>
+            </td>
+          </tr>
+          <% }); %>
+        </tbody>
+      </table>
+
+      <div class="mt-3">
+        <% if (sale.discount_amount > 0) { %>
+        <div class="summary-line">
+          <span>Discount</span>
+          <span class="mono" style="color:var(--err);">- KSh <%= formatMoney(sale.discount_amount) %></span>
+        </div>
+        <% } %>
+        <% if (sale.tax_amount > 0) { %>
+        <div class="summary-line">
+          <span>Tax</span>
+          <span class="mono">KSh <%= formatMoney(sale.tax_amount) %></span>
+        </div>
+        <% } %>
+      </div>
+
+      <hr class="receipt-rule">
+
+      <div class="d-flex justify-content-between align-items-baseline mb-2 receipt-total-pop">
+        <span style="font-family:var(--font-display); font-weight:700; font-size:15px;">Total</span>
+        <span class="mono" style="font-size:22px; font-weight:700;">KSh <%= formatMoney(sale.total_amount) %></span>
+      </div>
+
+      <% if (sale.amount_tendered !== null && sale.payment_method === 'cash') { %>
+      <div class="summary-line">
+        <span>Cash received</span>
+        <span class="mono">KSh <%= formatMoney(sale.amount_tendered) %></span>
+      </div>
+      <div class="summary-line">
+        <span>Change returned</span>
+        <span class="mono">KSh <%= formatMoney(sale.change_due) %></span>
+      </div>
+      <% } %>
+
+      <hr class="receipt-rule">
+
+      <div style="font-size:12.5px; color:var(--text-secondary); display:flex; flex-direction:column; gap:4px;">
+        <div class="d-flex justify-content-between">
+          <span style="color:var(--text-muted);">Payment</span>
+          <span><%= sale.payment_method === 'account' ? 'ON ACCOUNT (CREDIT)' : sale.payment_method.toUpperCase() %><%= sale.mpesa_receipt_number ? ` · ${sale.mpesa_receipt_number}` : '' %></span>
+        </div>
+        <% if (sale.payment_method === 'split' && sale.split_breakdown) { %>
+        <div class="d-flex justify-content-between" style="padding-left:10px; font-size:12px;">
+          <span style="color:var(--text-muted);">Split detail</span>
+          <span class="mono">
+            <% const parts = []; %>
+            <% if (sale.split_breakdown.cash > 0) parts.push('Cash ' + formatMoney(sale.split_breakdown.cash)); %>
+            <% if (sale.split_breakdown.mpesa > 0) parts.push('M-Pesa ' + formatMoney(sale.split_breakdown.mpesa)); %>
+            <% if (sale.split_breakdown.card > 0) parts.push('Card ' + formatMoney(sale.split_breakdown.card)); %>
+            <%= parts.join(' · ') %>
+          </span>
+        </div>
+        <% } %>
+        <div class="d-flex justify-content-between">
+          <span style="color:var(--text-muted);">Cashier</span>
+          <span><%= sale.cashier ? sale.cashier.username : '—' %></span>
+        </div>
+        <% if (sale.customer) { %>
+        <div class="d-flex justify-content-between">
+          <span style="color:var(--text-muted);">Customer</span>
+          <span><%= sale.customer.name %><%= sale.points_earned > 0 ? ` (+${sale.points_earned} pts)` : '' %></span>
+        </div>
+        <% } %>
+        <% if (sale.points_redeemed > 0) { %>
+        <div class="d-flex justify-content-between">
+          <span style="color:var(--text-muted);">Points redeemed</span>
+          <span class="mono"><%= sale.points_redeemed %> pts</span>
+        </div>
+        <% } %>
+        <% if (sale.notes) { %>
+        <div class="d-flex justify-content-between">
+          <span style="color:var(--text-muted);">Note</span>
+          <span><%= sale.notes %></span>
+        </div>
+        <% } %>
+      </div>
+
+      <hr class="receipt-rule">
+
+      <p style="text-align:center; color:var(--text-muted); font-size:12.5px; margin:0;">
+        <%= shop.receipt_footer || 'Thank you for shopping with us. Powered by Hauzral Technologies.' %>
+      </p>
+      </div>
+    </div>
+
+    <div class="d-flex flex-column gap-2 no-print receipt-actions-in">
+      <button class="btn btn-primary btn-lg" onclick="window.print()">Print Receipt</button>
+      <div class="d-flex gap-2">
+        <a href="/sales/" class="btn btn-outline-secondary" style="flex:1;">New Sale</a>
+        <a href="/sales/history" class="btn btn-outline-secondary" style="flex:1;">Sales History</a>
+      </div>
+      <% if (currentUser.can_manage_inventory && sale.status !== 'refunded') { %>
+      <form method="post" action="/sales/<%= sale.id %>/refund" onsubmit="return confirm('Refund this sale and restore inventory?')">
+        <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+        <input type="hidden" name="redirect_to" value="receipt">
+        <button type="submit" class="btn btn-outline-danger w-100">Refund Sale</button>
+      </form>
+      <% } %>
+    </div>
+  </div>
+</div>
+
+<%- include('../partials/footer') %>

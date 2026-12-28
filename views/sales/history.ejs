@@ -1,0 +1,122 @@
+<%
+  const topbarAction = `<a href="/sales/" class="btn btn-primary btn-sm">New Sale</a>`;
+  const extraScripts = `
+    <script>
+      (function () {
+        const search = document.getElementById('historySearch');
+        let activeFilter = 'all';
+        function filterRows() {
+          const q = (search?.value || '').trim().toLowerCase();
+          document.querySelectorAll('#historyTable tbody tr[data-sale-row]').forEach(row => {
+            const method = row.dataset.method;
+            const status = row.dataset.status;
+            const hay = row.dataset.search.toLowerCase();
+            const matchTab =
+              activeFilter === 'all' ||
+              (activeFilter === 'refunded' ? status === 'refunded' : (method === activeFilter && status !== 'refunded'));
+            const matchQuery = !q || hay.includes(q);
+            row.style.display = matchTab && matchQuery ? '' : 'none';
+          });
+        }
+        search?.addEventListener('input', filterRows);
+        document.querySelectorAll('.js-hist-filter').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('.js-hist-filter').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            activeFilter = btn.dataset.filter;
+            filterRows();
+          });
+        });
+      })();
+    </script>`;
+%>
+<%- include('../partials/header', { title: 'Sales History', pageTitle: 'Sales History', topbarAction }) %>
+
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Sales History</h1>
+    <p class="page-subtitle">
+      <%= sales.length %> transactions · Net revenue KSh <%= formatMoney(completedRevenue) %><%= refundedCount > 0 ? ` · ${refundedCount} refunded` : '' %>
+    </p>
+  </div>
+</div>
+
+<div class="surface-card">
+  <div class="filter-bar">
+    <div class="search-box">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
+      <input type="text" id="historySearch" class="form-control form-control-sm" placeholder="Search receipt #, customer, cashier, or M-Pesa ref">
+    </div>
+    <div class="segmented-tabs" role="tablist" aria-label="Filter sales">
+      <button type="button" class="seg-btn js-hist-filter active" data-filter="all">All</button>
+      <button type="button" class="seg-btn js-hist-filter" data-filter="cash">Cash</button>
+      <button type="button" class="seg-btn js-hist-filter" data-filter="mpesa">M-Pesa</button>
+      <button type="button" class="seg-btn js-hist-filter" data-filter="card">Card</button>
+      <button type="button" class="seg-btn js-hist-filter" data-filter="refunded">Refunded</button>
+    </div>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table" id="historyTable">
+      <thead>
+        <tr>
+          <th>Receipt</th>
+          <th>Date</th>
+          <th>Cashier</th>
+          <th>Customer</th>
+          <th>Method</th>
+          <th>Status</th>
+          <th class="text-num">Revenue</th>
+          <th class="text-num">Profit</th>
+          <th style="text-align:right;">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (sales.length > 0) { %>
+          <% sales.forEach(function(s) { %>
+          <tr data-sale-row
+              data-method="<%= s.payment_method %>"
+              data-status="<%= s.status %>"
+              data-search="#<%= s.id %> <%= s.cashier ? s.cashier.username : '' %> <%= s.customer ? s.customer.name : '' %> <%= s.mpesa_receipt_number || '' %>">
+            <td class="mono" style="font-weight:600;"><a href="/sales/receipt/<%= s.id %>">#<%= s.id %></a></td>
+            <td class="mono" style="color:var(--text-muted); font-size:12.5px;"><%= formatDateTime(s.created_at, 'YYYY-MM-DD HH:mm') %></td>
+            <td><%= s.cashier ? s.cashier.username : '—' %></td>
+            <td style="color:var(--text-secondary);"><%= s.customer ? s.customer.name : 'Walk-in' %></td>
+            <td style="color:var(--text-secondary);"><%= s.payment_method.toUpperCase() %></td>
+            <td>
+              <% if (s.status === 'refunded') { %>
+              <span class="status-text err">Refunded</span>
+              <% } else { %>
+              <span class="status-text ok">Completed</span>
+              <% } %>
+            </td>
+            <td class="text-num">KSh <%= formatMoney(s.total_amount) %></td>
+            <td class="text-num" style="color:<%= s.status === 'refunded' ? 'var(--text-muted)' : 'var(--ok)' %>;">
+              KSh <%= formatMoney(s.total_profit) %>
+            </td>
+            <td style="text-align:right; white-space:nowrap;">
+              <a href="/sales/receipt/<%= s.id %>" class="btn btn-sm btn-outline-secondary">Receipt</a>
+              <% if (currentUser.can_manage_inventory && s.status !== 'refunded') { %>
+              <form method="post" action="/sales/<%= s.id %>/refund" class="d-inline" onsubmit="return confirm('Refund Sale #<%= s.id %> and restore stock?')">
+                <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+                <button type="submit" class="btn btn-sm btn-outline-danger ms-1">Refund</button>
+              </form>
+              <% } %>
+            </td>
+          </tr>
+          <% }); %>
+        <% } else { %>
+        <tr>
+          <td colspan="9" style="text-align:center; color:var(--text-muted); padding:3rem;">
+            No sales recorded yet. <a href="/sales/">Start your first sale</a>
+          </td>
+        </tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<%- include('../partials/footer', { extraScripts }) %>

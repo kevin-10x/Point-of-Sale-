@@ -1,0 +1,218 @@
+<%
+  const startStr = formatDateTime(start, 'YYYY-MM-DD');
+  const endStr = formatDateTime(end, 'YYYY-MM-DD');
+  const topbarAction = `<a href="/reports/export?start=${startStr}&end=${endStr}" class="btn btn-outline-secondary btn-sm">Export CSV</a>`;
+  const paymentEntries = Object.entries(paymentStats);
+  const extraScripts = `
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <script>
+      (function () {
+        let salesChart, payChart;
+        function render() {
+          const cs = getComputedStyle(document.documentElement);
+          const accent = cs.getPropertyValue('--accent').trim();
+          const ok = cs.getPropertyValue('--ok').trim();
+          const info = cs.getPropertyValue('--info').trim();
+          const warn = cs.getPropertyValue('--warn').trim();
+          const muted = cs.getPropertyValue('--text-muted').trim();
+          const border = cs.getPropertyValue('--border').trim();
+
+          const sEl = document.getElementById('salesChart');
+          const labels = ${JSON.stringify(chartLabels)};
+          if (sEl && labels.length > 0) {
+            if (salesChart) salesChart.destroy();
+            salesChart = new Chart(sEl, {
+              type: 'bar',
+              data: {
+                labels,
+                datasets: [
+                  { label: 'Revenue (KSh)', data: ${JSON.stringify(chartRevenue)}, backgroundColor: accent, borderRadius: 4, barPercentage: 0.65 },
+                  { label: 'Profit (KSh)', data: ${JSON.stringify(chartProfit)}, backgroundColor: ok, borderRadius: 4, barPercentage: 0.65 }
+                ]
+              },
+              options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: 'top', align: 'end', labels: { color: muted, boxWidth: 10, boxHeight: 10, usePointStyle: true, pointStyle: 'rectRounded' } } },
+                scales: {
+                  y: { beginAtZero: true, grid: { color: border }, ticks: { color: muted, font: { family: 'IBM Plex Mono', size: 11 } }, border: { display: false } },
+                  x: { grid: { display: false }, ticks: { color: muted, font: { family: 'IBM Plex Mono', size: 11 } }, border: { display: false } }
+                }
+              }
+            });
+          }
+
+          const pEl = document.getElementById('paymentChart');
+          const pLabels = ${JSON.stringify(paymentEntries.map(([k]) => k.toUpperCase()))};
+          const pData = ${JSON.stringify(paymentEntries.map(([, v]) => v))};
+          if (pEl && pLabels.length > 0) {
+            if (payChart) payChart.destroy();
+            payChart = new Chart(pEl, {
+              type: 'doughnut',
+              data: {
+                labels: pLabels,
+                datasets: [{ data: pData, backgroundColor: [accent, info, warn, ok], borderWidth: 0 }]
+              },
+              options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '66%',
+                plugins: { legend: { display: false } }
+              }
+            });
+          }
+        }
+        render();
+        window.addEventListener('nexus:themechange', render);
+      })();
+    </script>`;
+%>
+<%- include('../partials/header', { title: 'Reports', pageTitle: 'Reports & Analytics', topbarAction }) %>
+
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Reports & Profit</h1>
+    <p class="page-subtitle"><%= formatDateTime(start, 'DD MMM YYYY') %> – <%= formatDateTime(end, 'DD MMM YYYY') %><%= stats.refundedCount > 0 ? ` · ${stats.refundedCount} refunded excluded` : '' %></p>
+  </div>
+  <div class="d-flex flex-wrap gap-2 align-items-center">
+    <div class="segmented-tabs">
+      <a href="/reports/?preset=today" class="seg-btn <%= preset === 'today' ? 'active' : '' %>">Today</a>
+      <a href="/reports/?preset=7d" class="seg-btn <%= preset === '7d' ? 'active' : '' %>">7 Days</a>
+      <a href="/reports/?preset=month" class="seg-btn <%= preset === 'month' ? 'active' : '' %>">This Month</a>
+      <a href="/reports/?preset=30d" class="seg-btn <%= preset === '30d' ? 'active' : '' %>">30 Days</a>
+    </div>
+    <form class="d-flex gap-2 align-items-center" method="get">
+      <input type="date" name="start" class="form-control form-control-sm mono" value="<%= startStr %>">
+      <input type="date" name="end" class="form-control form-control-sm mono" value="<%= endStr %>">
+      <button type="submit" class="btn btn-sm btn-primary">Apply</button>
+    </form>
+  </div>
+</div>
+
+<!-- KPI Strip (Full P&L) -->
+<section class="kpi-strip cols-5">
+  <div class="kpi-cell">
+    <div class="kpi-label">Revenue</div>
+    <div class="kpi-value">KSh <%= formatMoney(stats.revenue) %></div>
+    <div class="kpi-sub"><%= stats.count %> sales · avg KSh <%= formatMoney(stats.avgOrder) %></div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">Cost of goods</div>
+    <div class="kpi-value">KSh <%= formatMoney(stats.cost) %></div>
+    <div class="kpi-sub">Gross margin <%= stats.margin.toFixed(1) %>%</div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">Gross profit</div>
+    <div class="kpi-value">KSh <%= formatMoney(stats.profit) %></div>
+    <div class="kpi-sub">Before expenses</div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">Expenses</div>
+    <div class="kpi-value">KSh <%= formatMoney(totalExpenses || 0) %></div>
+    <div class="kpi-sub"><a href="/expenses/">Manage expenses</a></div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">Net profit</div>
+    <div class="kpi-value" style="color:<%= (netProfit || 0) >= 0 ? 'var(--ok)' : 'var(--err)' %>;">KSh <%= formatMoney(netProfit || 0) %></div>
+    <div class="kpi-sub <%= (netProfit || 0) >= 0 ? 'ok' : 'err' %>">Gross minus expenses</div>
+  </div>
+</section>
+
+<!-- Charts Row -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-8">
+    <div class="surface-card h-100">
+      <div class="surface-header">
+        <h2 class="surface-title">Revenue & Profit by Day</h2>
+      </div>
+      <div class="surface-body" style="height:280px;">
+        <% if (chartLabels.length > 0) { %>
+        <canvas id="salesChart"></canvas>
+        <% } else { %>
+        <div style="height:100%; display:flex; align-items:center; justify-content:center; color:var(--text-muted);">
+          No completed sales in the selected date range.
+        </div>
+        <% } %>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="surface-card h-100">
+      <div class="surface-header">
+        <h2 class="surface-title">Payment Methods</h2>
+      </div>
+      <div class="surface-body">
+        <% if (paymentEntries.length > 0) { %>
+          <div style="height:160px; margin-bottom:16px;">
+            <canvas id="paymentChart"></canvas>
+          </div>
+          <% paymentEntries.forEach(function([method, amount]) { %>
+          <div class="d-flex justify-content-between align-items-center py-2" style="border-top:1px solid var(--border); font-size:13px;">
+            <span style="font-weight:500;"><%= method.toUpperCase() %></span>
+            <span class="mono" style="font-weight:600;">KSh <%= formatMoney(amount) %></span>
+          </div>
+          <% }); %>
+        <% } else { %>
+        <p style="color:var(--text-muted); margin:0;">No payment data available.</p>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Product Breakdown Tables -->
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="surface-card">
+      <div class="surface-header">
+        <h2 class="surface-title">Best Selling Products</h2>
+      </div>
+      <div class="table-responsive">
+        <table class="table">
+          <thead><tr><th>Product</th><th class="text-num">Qty</th><th class="text-num">Revenue</th><th class="text-num">Profit</th></tr></thead>
+          <tbody>
+            <% if (topProducts.length > 0) { %>
+              <% topProducts.forEach(function(p) { %>
+              <tr>
+                <td class="fw-medium"><%= p.name %></td>
+                <td class="text-num"><%= p.quantity %></td>
+                <td class="text-num">KSh <%= formatMoney(p.revenue) %></td>
+                <td class="text-num" style="color:var(--ok);">KSh <%= formatMoney(p.profit) %></td>
+              </tr>
+              <% }); %>
+            <% } else { %>
+            <tr><td colspan="4" style="text-align:center; color:var(--text-muted); padding:2rem;">No sales in period</td></tr>
+            <% } %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="surface-card">
+      <div class="surface-header">
+        <h2 class="surface-title">Most Profitable Products</h2>
+      </div>
+      <div class="table-responsive">
+        <table class="table">
+          <thead><tr><th>Product</th><th class="text-num">Profit</th><th class="text-num">Revenue</th></tr></thead>
+          <tbody>
+            <% if (topProfitProducts.length > 0) { %>
+              <% topProfitProducts.forEach(function(p) { %>
+              <tr>
+                <td class="fw-medium"><%= p.name %></td>
+                <td class="text-num" style="color:var(--ok); font-weight:600;">KSh <%= formatMoney(p.profit) %></td>
+                <td class="text-num">KSh <%= formatMoney(p.revenue) %></td>
+              </tr>
+              <% }); %>
+            <% } else { %>
+            <tr><td colspan="3" style="text-align:center; color:var(--text-muted); padding:2rem;">No sales in period</td></tr>
+            <% } %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<%- include('../partials/footer', { extraScripts }) %>

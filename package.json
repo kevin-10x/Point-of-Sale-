@@ -1,0 +1,23 @@
+{
+  "name": "nexus-pos",
+  "version": "1.0.0",
+  "description": "Multi-tenant Point of Sale application with inventory, sales, reporting, and M-Pesa billing.",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "dev": "node server.js",
+    "build": "node --check server.js",
+    "start": "node server.js",
+    "lint": "node --check server.js && node --check src/config.js && node --check src/store.js && node --check src/utils.js && node --check src/mpesa.js && node --check src/paymentHandlers.js && node --check src/middleware.js && node --check src/routes/auth.js && node --check src/routes/dashboard.js && node --check src/routes/sales.js && node --check src/routes/inventory.js && node --check src/routes/reports.js && node --check src/routes/billing.js && node --check src/routes/admin.js && node --check src/routes/mpesa.js && node --check src/routes/settings.js && node --check src/routes/sessions.js && node --check src/routes/quotations.js && node --check src/routes/purchases.js && node --check src/routes/expenses.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "dotenv": "^18.0.10",
+    "ejs": "^7.0.2",
+    "express": "^5.3.0",
+    "express-session": "^1.19.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

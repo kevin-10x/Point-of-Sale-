@@ -1,0 +1,39 @@
+    </main>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  (function () {
+    const toggle = document.getElementById('sidebarToggle');
+    const sidebar = document.getElementById('sidebar');
+    const backdrop = document.getElementById('sidebarBackdrop');
+    if (toggle && sidebar) {
+      toggle.addEventListener('click', () => {
+        sidebar.classList.toggle('open');
+        backdrop?.classList.toggle('show');
+      });
+    }
+    backdrop?.addEventListener('click', () => {
+      sidebar?.classList.remove('open');
+      backdrop.classList.remove('show');
+    });
+
+    const themeBtn = document.getElementById('themeToggle');
+    const themeLabel = document.getElementById('themeLabel');
+    function syncThemeLabel() {
+      if (!themeLabel) return;
+      themeLabel.textContent = document.documentElement.classList.contains('dark') ? 'Light' : 'Dark';
+    }
+    syncThemeLabel();
+    themeBtn?.addEventListener('click', () => {
+      const isDark = document.documentElement.classList.toggle('dark');
+      try { localStorage.setItem('nexus_theme', isDark ? 'dark' : 'light'); } catch (e) {}
+      syncThemeLabel();
+      window.dispatchEvent(new CustomEvent('nexus:themechange', { detail: { isDark } }));
+    });
+  })();
+</script>
+<%- typeof extraScripts !== 'undefined' ? extraScripts : '' %>
+</body>
+</html>

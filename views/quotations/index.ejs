@@ -1,0 +1,174 @@
+<%- include('../partials/header', { title: 'Quotations', pageTitle: 'Quotations & Draft Orders' }) %>
+
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Quotations</h1>
+    <p class="page-subtitle">Prepare proforma quotes and convert them to completed sales in one click.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="/sales/" class="btn btn-outline-secondary btn-sm">POS Cart</a>
+    <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#newQuoteModal">New Quotation</button>
+  </div>
+</div>
+
+<div class="kpi-strip cols-3">
+  <div class="kpi-cell">
+    <div class="kpi-label">Open Draft Quotes</div>
+    <div class="kpi-value"><%= counts.draft %></div>
+    <div class="kpi-sub">Awaiting confirmation</div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">Draft Pipeline Value</div>
+    <div class="kpi-value">KSh <%= formatMoney(draftValue) %></div>
+    <div class="kpi-sub">Across open quotes</div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">Converted to Sales</div>
+    <div class="kpi-value"><%= counts.converted %></div>
+    <div class="kpi-sub"><%= counts.cancelled %> cancelled</div>
+  </div>
+</div>
+
+<div class="surface-card">
+  <div class="filter-bar">
+    <div class="segmented-tabs">
+      <a href="/quotations/?status=all" class="seg-btn <%= statusFilter === 'all' ? 'active' : '' %>">All (<%= counts.all %>)</a>
+      <a href="/quotations/?status=draft" class="seg-btn <%= statusFilter === 'draft' ? 'active' : '' %>">Draft (<%= counts.draft %>)</a>
+      <a href="/quotations/?status=converted" class="seg-btn <%= statusFilter === 'converted' ? 'active' : '' %>">Converted (<%= counts.converted %>)</a>
+      <a href="/quotations/?status=cancelled" class="seg-btn <%= statusFilter === 'cancelled' ? 'active' : '' %>">Cancelled (<%= counts.cancelled %>)</a>
+    </div>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Quote #</th>
+          <th>Date</th>
+          <th>Customer</th>
+          <th>Items</th>
+          <th>Status</th>
+          <th class="text-num">Total</th>
+          <th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (quotations.length === 0) { %>
+          <tr>
+            <td colspan="7" class="text-center py-4" style="color:var(--text-muted);">No quotations match this filter.</td>
+          </tr>
+        <% } %>
+        <% quotations.forEach(function(q) { %>
+          <tr>
+            <td class="mono fw-semibold">#<%= q.id %></td>
+            <td><%= formatDateTime(q.created_at, 'DD MMM YYYY HH:mm') %></td>
+            <td><%= q.customer ? q.customer.name : 'Walk-in Customer' %></td>
+            <td class="mono"><%= q.items.reduce(function(a, i){ return a + i.quantity; }, 0) %> units</td>
+            <td>
+              <span class="status-text <%= q.status === 'converted' ? 'ok' : (q.status === 'draft' ? 'info' : 'muted') %>">
+                <%= capitalize(q.status) %>
+              </span>
+            </td>
+            <td class="text-num fw-semibold">KSh <%= formatMoney(q.total_amount) %></td>
+            <td class="text-end">
+              <a href="/quotations/<%= q.id %>" class="btn btn-outline-secondary btn-sm">Open</a>
+            </td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- New Quotation Modal -->
+<div class="modal fade" id="newQuoteModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title font-display fw-semibold">Create Quotation</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form method="post" action="/quotations/create">
+        <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+        <div class="modal-body">
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <label class="form-label" for="quoteCustomer">Customer</label>
+              <select class="form-select" id="quoteCustomer" name="customer_id">
+                <option value="">Walk-in Customer</option>
+                <% customers.forEach(function(c) { %>
+                  <option value="<%= c.id %>"><%= c.name %> (<%= c.phone || 'no phone' %>)</option>
+                <% }); %>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="quoteDiscount">Discount</label>
+              <input type="number" step="1" min="0" class="form-control mono" id="quoteDiscount" name="discount_amount" value="0">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="quoteDiscountType">Type</label>
+              <select class="form-select" id="quoteDiscountType" name="discount_type">
+                <option value="fixed">KSh</option>
+                <option value="percent">%</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="font-size:12.5px; font-weight:600; color:var(--text-secondary); margin-bottom:8px;">Line Items</div>
+          <div id="quoteLines">
+            <div class="row g-2 mb-2 quote-line">
+              <div class="col-8">
+                <select class="form-select" name="product_id" required>
+                  <option value="">Select product...</option>
+                  <% products.forEach(function(p) { %>
+                    <option value="<%= p.id %>"><%= p.name %> — KSh <%= formatMoney(p.selling_price) %> (<%= p.stock_quantity %> left)</option>
+                  <% }); %>
+                </select>
+              </div>
+              <div class="col-3">
+                <input type="number" min="1" class="form-control mono" name="quantity" value="1" required>
+              </div>
+              <div class="col-1 d-flex align-items-center">
+                <button type="button" class="btn btn-ghost btn-sm remove-quote-line" aria-label="Remove line">&times;</button>
+              </div>
+            </div>
+          </div>
+          <button type="button" class="btn btn-outline-secondary btn-sm mb-3" id="addQuoteLineBtn">Add Item Row</button>
+
+          <div>
+            <label class="form-label" for="quoteNotes">Notes / Validity</label>
+            <input type="text" class="form-control" id="quoteNotes" name="notes" placeholder="e.g. Valid for 7 days from issue">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Quotation</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const container = document.getElementById('quoteLines');
+    const addBtn = document.getElementById('addQuoteLineBtn');
+    if (!container || !addBtn) return;
+    addBtn.addEventListener('click', () => {
+      const first = container.querySelector('.quote-line');
+      const clone = first.cloneNode(true);
+      clone.querySelector('select').value = '';
+      clone.querySelector('input').value = '1';
+      container.appendChild(clone);
+    });
+    container.addEventListener('click', (e) => {
+      if (e.target.classList.contains('remove-quote-line')) {
+        if (container.querySelectorAll('.quote-line').length > 1) {
+          e.target.closest('.quote-line').remove();
+        }
+      }
+    });
+  })();
+</script>
+
+<%- include('../partials/footer') %>

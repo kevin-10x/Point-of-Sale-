@@ -1,0 +1,309 @@
+<%
+  const extraScripts = `
+    <script>
+      window.POS_CONFIG = {
+        taxRate: ${Number(taxRate || 0)},
+        loyaltyPointValue: ${Number(loyaltyPointValue || 10)},
+        initialSubtotal: ${Number(cartTotal || 0)},
+        initialHeld: ${JSON.stringify(heldSales || [])}
+      };
+    </script>
+    <script src="/static/js/sales.js"></script>`;
+%>
+<%- include('../partials/header', { title: 'Point of Sale', pageTitle: 'Point of Sale', mainClass: 'page-content pos-page' }) %>
+
+<div class="pos-workspace">
+  <!-- Catalog Column -->
+  <section class="pos-catalog" aria-label="Product catalog">
+    <!-- Register Session Bar -->
+    <div class="erp-quick-strip" style="margin-bottom:0; padding:8px 14px; align-items:center; justify-content:space-between;">
+      <% if (activeSession) { %>
+        <span>Register <a href="/sessions/<%= activeSession.id %>" class="mono fw-semibold">#<%= activeSession.id %></a> · <span class="status-text ok">Open</span> since <%= formatDateTime(activeSession.opened_at, 'HH:mm') %></span>
+        <a href="/sessions/" style="font-size:12.5px; font-weight:500;">Manage session</a>
+      <% } else { %>
+        <span class="status-text warn">No register session open — sales won't attach to a shift.</span>
+        <a href="/sessions/" style="font-size:12.5px; font-weight:600;">Open register</a>
+      <% } %>
+    </div>
+
+    <!-- Held orders bar -->
+    <div id="heldListContainer" class="held-list" style="display:none;"></div>
+
+    <!-- Search + Category Tabs + View Toggle -->
+    <div class="pos-toolbar">
+      <div class="pos-toolbar-row">
+        <div class="search-box" style="max-width:none;">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input type="text" id="productSearch" class="form-control" placeholder="Search product or scan barcode (press /)" autocomplete="off">
+        </div>
+        <div class="segmented-tabs" role="group" aria-label="Catalog view">
+          <button type="button" class="seg-btn js-view-toggle active" data-view="grid">Grid</button>
+          <button type="button" class="seg-btn js-view-toggle" data-view="table">List</button>
+        </div>
+      </div>
+      <div class="pos-toolbar-row">
+        <div class="segmented-tabs" role="tablist" aria-label="Filter by category">
+          <button type="button" class="seg-btn js-cat-filter active" data-category="all">All</button>
+          <% categories.forEach(function(c) { %>
+          <button type="button" class="seg-btn js-cat-filter" data-category="<%= c.id %>"><%= c.name %></button>
+          <% }); %>
+        </div>
+      </div>
+    </div>
+
+    <!-- Grid View -->
+    <div id="posGridView" class="pos-product-grid">
+      <% products.forEach(function(p) { %>
+      <button type="button"
+              class="pos-item-card js-add-product"
+              data-product-item
+              data-id="<%= p.id %>"
+              data-name="<%= p.name %>"
+              data-barcode="<%= p.barcode || '' %>"
+              data-category="<%= p.category_id || '' %>"
+              <%= p.stock_quantity <= 0 ? 'disabled' : '' %>>
+        <div class="pos-item-cat"><%= p.category ? p.category.name : 'General' %><%= p.barcode ? ` · ${p.barcode}` : '' %></div>
+        <div class="pos-item-name"><%= p.name %></div>
+        <div class="pos-item-foot">
+          <span class="pos-item-price">KSh <%= formatMoney(p.selling_price) %></span>
+          <span class="pos-item-stock <%= p.stock_quantity <= 0 ? 'out' : (p.is_low_stock ? 'low' : '') %>">
+            <%= p.stock_quantity <= 0 ? 'Out of stock' : `${p.stock_quantity} left` %>
+          </span>
+        </div>
+      </button>
+      <% }); %>
+    </div>
+
+    <!-- Table View -->
+    <div id="posTableView" class="surface-card" style="display:none;">
+      <div class="table-responsive">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>Category</th>
+              <th class="text-num">Price</th>
+              <th class="text-num">Stock</th>
+              <th style="width:90px;"></th>
+            </tr>
+          </thead>
+          <tbody>
+            <% products.forEach(function(p) { %>
+            <tr data-product-item
+                data-name="<%= p.name %>"
+                data-barcode="<%= p.barcode || '' %>"
+                data-category="<%= p.category_id || '' %>">
+              <td>
+                <div class="fw-medium"><%= p.name %></div>
+                <% if (p.barcode) { %><div class="mono" style="font-size:11.5px; color:var(--text-muted);"><%= p.barcode %></div><% } %>
+              </td>
+              <td style="color:var(--text-secondary);"><%= p.category ? p.category.name : '—' %></td>
+              <td class="text-num">KSh <%= formatMoney(p.selling_price) %></td>
+              <td class="text-num">
+                <span class="status-text <%= p.stock_quantity <= 0 ? 'err' : (p.is_low_stock ? 'warn' : 'muted') %>">
+                  <%= p.stock_quantity <= 0 ? 'Out' : p.stock_quantity %>
+                </span>
+              </td>
+              <td style="text-align:right;">
+                <button type="button" class="btn btn-sm btn-primary js-add-product"
+                        data-id="<%= p.id %>" data-name="<%= p.name %>"
+                        <%= p.stock_quantity <= 0 ? 'disabled' : '' %>>Add</button>
+              </td>
+            </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Cart / Checkout Column -->
+  <aside class="pos-cart" aria-label="Current order">
+    <div class="cart-head">
+      <div>
+        <h2 class="cart-title">Current Order</h2>
+        <div id="cartCount" style="font-size:12px; color:var(--text-muted);">
+          <%= cartCount > 0 ? `${cartCount} item${cartCount === 1 ? '' : 's'}` : 'Empty' %>
+        </div>
+      </div>
+      <div class="d-flex gap-1">
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="holdCartBtn" <%= cart.length === 0 ? 'disabled' : '' %>>Hold</button>
+        <button type="button" class="btn btn-sm btn-outline-danger" id="clearCartBtn" <%= cart.length === 0 ? 'disabled' : '' %>>Clear</button>
+      </div>
+    </div>
+
+    <div class="cart-body" id="cartBody">
+      <% if (cart.length === 0) { %>
+      <div class="cart-empty">Select a product or scan a barcode to start an order.</div>
+      <% } else { %>
+        <% cart.forEach(function(item) { %>
+        <div class="cart-row" data-product-id="<%= item.product_id %>">
+          <div style="min-width:0;">
+            <div class="cart-row-name"><%= item.name %></div>
+            <div class="cart-row-unit">KSh <%= formatMoney(item.price) %> each</div>
+          </div>
+          <div class="cart-row-total">KSh <%= formatMoney(item.subtotal) %></div>
+          <div class="d-flex align-items-center gap-2">
+            <div class="qty-stepper">
+              <button type="button" class="qty-dec" data-id="<%= item.product_id %>" data-qty="<%= item.quantity - 1 %>" aria-label="Decrease quantity">−</button>
+              <span><%= item.quantity %></span>
+              <button type="button" class="qty-inc" data-id="<%= item.product_id %>" data-qty="<%= item.quantity + 1 %>" aria-label="Increase quantity">+</button>
+            </div>
+            <span style="font-size:11.5px; color:var(--text-muted);"><%= item.stock %> left</span>
+          </div>
+          <div style="text-align:right;">
+            <button type="button" class="cart-remove" data-id="<%= item.product_id %>" aria-label="Remove item">×</button>
+          </div>
+        </div>
+        <% }); %>
+      <% } %>
+    </div>
+
+    <div class="cart-foot">
+      <div class="summary-line">
+        <span>Subtotal</span>
+        <span id="summarySubtotal" class="mono">KSh <%= formatMoney(cartTotal) %></span>
+      </div>
+      <div class="summary-line" id="summaryDiscountRow" style="display:none;">
+        <span>Discount</span>
+        <span id="summaryDiscount" class="mono" style="color:var(--err);">- KSh 0</span>
+      </div>
+      <div class="summary-line" id="summaryLoyaltyRow" style="display:none;">
+        <span>Loyalty redeemed</span>
+        <span id="summaryLoyalty" class="mono" style="color:var(--err);">- KSh 0</span>
+      </div>
+      <div class="summary-line" id="summaryTaxRow" style="<%= taxRate > 0 ? 'display:flex;' : 'display:none;' %>">
+        <span>Tax (<%= taxRate %>%)</span>
+        <span id="summaryTax" class="mono">KSh 0</span>
+      </div>
+      <div class="summary-total">
+        <span class="summary-total-label">Total Due</span>
+        <span class="summary-total-value" id="summaryTotal">KSh <%= formatMoney(cartTotal) %></span>
+      </div>
+
+      <form method="post" action="/sales/checkout" id="checkoutForm">
+        <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+
+        <div class="row g-2 mb-2">
+          <div class="col-7">
+            <label class="form-label" for="discountAmount">Discount</label>
+            <input type="number" id="discountAmount" name="discount_amount" class="form-control form-control-sm" value="0" min="0" step="1">
+          </div>
+          <div class="col-5">
+            <label class="form-label" for="discountType">Type</label>
+            <select id="discountType" name="discount_type" class="form-select form-select-sm">
+              <option value="fixed">KSh</option>
+              <option value="percent">%</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="mb-2">
+          <label class="form-label" for="paymentMethod">Payment method</label>
+          <select name="payment_method" class="form-select form-select-sm" id="paymentMethod">
+            <option value="cash">Cash</option>
+            <option value="mpesa">M-Pesa (STK Push)</option>
+            <option value="card">Card</option>
+            <option value="split">Split Payment</option>
+            <option value="account">Customer Account (Credit)</option>
+          </select>
+        </div>
+
+        <div class="mb-2" id="cashTenderGroup">
+          <label class="form-label" for="amountTendered">Cash received</label>
+          <input type="number" id="amountTendered" name="amount_tendered" class="form-control form-control-sm mono" placeholder="Optional" min="0" step="1">
+          <div class="d-flex gap-1 mt-1">
+            <button type="button" class="btn btn-sm btn-outline-secondary js-cash-preset" data-amount="exact" style="flex:1; min-height:26px; padding:2px 6px; font-size:11.5px;">Exact</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary js-cash-preset" data-amount="500" style="flex:1; min-height:26px; padding:2px 6px; font-size:11.5px;">500</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary js-cash-preset" data-amount="1000" style="flex:1; min-height:26px; padding:2px 6px; font-size:11.5px;">1000</button>
+          </div>
+          <div class="d-flex justify-content-between align-items-center mt-1" style="font-size:12px;">
+            <span style="color:var(--text-muted);">Change due</span>
+            <span id="changeDue" class="mono status-text ok">KSh 0</span>
+          </div>
+        </div>
+
+        <div class="mb-2" id="mpesaPhoneGroup" style="display:none;">
+          <label class="form-label" for="mpesaPhone">Customer M-Pesa phone</label>
+          <input type="tel" id="mpesaPhone" name="mpesa_phone" class="form-control form-control-sm mono" placeholder="0712345678">
+          <div class="form-text"><%= mpesaEnabled ? 'STK prompt will be sent to this number.' : 'Simulated mode active — completes immediately.' %></div>
+        </div>
+
+        <div class="mb-2" id="splitPaymentGroup" style="display:none;">
+          <div class="row g-2">
+            <div class="col-4">
+              <label class="form-label" for="splitCash">Cash</label>
+              <input type="number" id="splitCash" name="split_cash" class="form-control form-control-sm mono" min="0" step="1" value="0">
+            </div>
+            <div class="col-4">
+              <label class="form-label" for="splitMpesa">M-Pesa</label>
+              <input type="number" id="splitMpesa" name="split_mpesa" class="form-control form-control-sm mono" min="0" step="1" value="0">
+            </div>
+            <div class="col-4">
+              <label class="form-label" for="splitCard">Card</label>
+              <input type="number" id="splitCard" name="split_card" class="form-control form-control-sm mono" min="0" step="1" value="0">
+            </div>
+          </div>
+          <div class="d-flex justify-content-between align-items-center mt-1" style="font-size:12px;">
+            <span style="color:var(--text-muted);">Remaining to allocate</span>
+            <span id="splitRemaining" class="mono status-text warn">KSh 0</span>
+          </div>
+        </div>
+
+        <div class="mb-2" id="accountNoteGroup" style="display:none;">
+          <div class="form-text" style="color:var(--warn);">Select a registered customer below to bill to their account balance.</div>
+        </div>
+
+        <div class="row g-2 mb-2">
+          <% if (customers.length > 0) { %>
+          <div class="col-<%= branches.length > 0 ? '6' : '12' %>">
+            <label class="form-label" for="customerId">Customer</label>
+            <select id="customerId" name="customer_id" class="form-select form-select-sm">
+              <option value="" data-points="0">Walk-in</option>
+              <% customers.forEach(function(c) { %>
+              <option value="<%= c.id %>" data-points="<%= c.loyalty_points %>"><%= c.name %> (<%= c.loyalty_points %> pts)</option>
+              <% }); %>
+            </select>
+          </div>
+          <% } %>
+          <% if (branches.length > 0) { %>
+          <div class="col-<%= customers.length > 0 ? '6' : '12' %>">
+            <label class="form-label" for="branchId">Branch</label>
+            <select id="branchId" name="branch_id" class="form-select form-select-sm">
+              <% branches.forEach(function(b) { %>
+              <option value="<%= b.id %>"><%= b.name %></option>
+              <% }); %>
+            </select>
+          </div>
+          <% } %>
+        </div>
+
+        <div class="mb-2" id="loyaltyRedeemGroup" style="display:none;">
+          <label class="form-label" for="pointsToRedeem">
+            Redeem points (<span id="availablePoints">0</span> available · 1 pt = KSh <%= loyaltyPointValue %>)
+          </label>
+          <input type="number" id="pointsToRedeem" name="points_to_redeem" class="form-control form-control-sm mono" min="0" step="1" value="0">
+        </div>
+
+        <div class="mb-2">
+          <input type="text" name="notes" id="holdLabelInput" class="form-control form-control-sm" placeholder="Order note or hold label (optional)">
+        </div>
+
+        <div class="d-flex gap-2 mt-1">
+          <button type="submit" formaction="/sales/cart/quote" class="btn btn-outline-secondary btn-sm" id="saveQuoteBtn" <%= cart.length === 0 ? 'disabled' : '' %>>
+            Save Quote
+          </button>
+          <button type="submit" class="btn btn-primary flex-grow-1" id="checkoutBtn" <%= cart.length === 0 ? 'disabled' : '' %>>
+            Complete Sale
+          </button>
+        </div>
+      </form>
+    </div>
+  </aside>
+</div>
+
+<div class="pos-toast" id="posToast" role="status" aria-live="polite"></div>
+
+<%- include('../partials/footer', { extraScripts }) %>

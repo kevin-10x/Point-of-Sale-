@@ -1,0 +1,287 @@
+<%- include('../partials/header', { title: 'Purchases', pageTitle: 'Suppliers & Purchase Orders' }) %>
+
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Purchases</h1>
+    <p class="page-subtitle">Manage suppliers, place purchase orders, and receive stock directly into inventory.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#newSupplierModal">Add Supplier</button>
+    <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#newPoModal">New Purchase Order</button>
+  </div>
+</div>
+
+<div class="kpi-strip cols-3">
+  <div class="kpi-cell">
+    <div class="kpi-label">Active Suppliers</div>
+    <div class="kpi-value"><%= suppliers.length %></div>
+    <div class="kpi-sub">Registered vendors</div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">Open Purchase Orders</div>
+    <div class="kpi-value"><%= openPoCount %></div>
+    <div class="kpi-sub warn">KSh <%= formatMoney(openPoValue) %> incoming</div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">Total Received</div>
+    <div class="kpi-value">KSh <%= formatMoney(receivedTotal) %></div>
+    <div class="kpi-sub ok">Stocked &amp; logged</div>
+  </div>
+</div>
+
+<div class="surface-card mb-4">
+  <div class="surface-header">
+    <h2 class="surface-title">Purchase Orders</h2>
+  </div>
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>PO #</th>
+          <th>Supplier</th>
+          <th>Items</th>
+          <th>Expected</th>
+          <th>Status</th>
+          <th class="text-num">Total</th>
+          <th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (orders.length === 0) { %>
+          <tr>
+            <td colspan="7" class="text-center py-4" style="color:var(--text-muted);">No purchase orders yet.</td>
+          </tr>
+        <% } %>
+        <% orders.forEach(function(po) { %>
+          <tr>
+            <td class="mono fw-semibold">#<%= po.id %></td>
+            <td>
+              <div class="fw-medium"><%= po.supplier ? po.supplier.name : 'Unknown Supplier' %></div>
+              <% if (po.notes) { %><div style="font-size:12px; color:var(--text-muted);"><%= po.notes %></div><% } %>
+            </td>
+            <td>
+              <% po.items.forEach(function(item, idx) { %>
+                <div style="font-size:12.5px;">
+                  <%= item.product ? item.product.name : ('Product #' + item.product_id) %>
+                  <span class="mono" style="color:var(--text-muted);">×<%= item.quantity %> @ <%= formatMoney(item.unit_cost) %></span>
+                </div>
+              <% }); %>
+            </td>
+            <td class="mono" style="font-size:12.5px;"><%= po.expected_date ? formatDateTime(po.expected_date, 'DD MMM YYYY') : '—' %></td>
+            <td>
+              <span class="status-text <%= po.status === 'received' ? 'ok' : (po.status === 'ordered' ? 'warn' : 'muted') %>">
+                <%= capitalize(po.status) %>
+              </span>
+            </td>
+            <td class="text-num fw-semibold">KSh <%= formatMoney(po.total_amount) %></td>
+            <td class="text-end">
+              <% if (po.status === 'ordered') { %>
+                <div class="d-inline-flex gap-2">
+                  <form method="post" action="/purchases/<%= po.id %>/receive" class="d-inline">
+                    <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+                    <button type="submit" class="btn btn-primary btn-sm">Receive Stock</button>
+                  </form>
+                  <form method="post" action="/purchases/<%= po.id %>/cancel" class="d-inline">
+                    <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+                    <button type="submit" class="btn btn-outline-danger btn-sm">Cancel</button>
+                  </form>
+                </div>
+              <% } else if (po.status === 'received' && po.received_at) { %>
+                <span style="font-size:12px; color:var(--text-muted);"><%= formatDateTime(po.received_at, 'DD MMM') %></span>
+              <% } else { %>
+                <span style="color:var(--text-muted);">—</span>
+              <% } %>
+            </td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="surface-card">
+  <div class="surface-header">
+    <h2 class="surface-title">Suppliers</h2>
+  </div>
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Supplier Name</th>
+          <th>Contact Person</th>
+          <th>Phone</th>
+          <th>Email</th>
+          <th>Payment Terms</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (suppliers.length === 0) { %>
+          <tr>
+            <td colspan="5" class="text-center py-4" style="color:var(--text-muted);">No suppliers added yet.</td>
+          </tr>
+        <% } %>
+        <% suppliers.forEach(function(s) { %>
+          <tr>
+            <td class="fw-medium"><%= s.name %></td>
+            <td><%= s.contact_person || '—' %></td>
+            <td class="mono"><%= s.phone || '—' %></td>
+            <td><%= s.email || '—' %></td>
+            <td><%= s.payment_terms || 'Cash on Delivery' %></td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add Supplier Modal -->
+<div class="modal fade" id="newSupplierModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title font-display fw-semibold">Add Supplier</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form method="post" action="/purchases/suppliers/add">
+        <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label" for="supName">Supplier Name</label>
+            <input type="text" class="form-control" id="supName" name="name" required>
+          </div>
+          <div class="row g-3 mb-3">
+            <div class="col-sm-6">
+              <label class="form-label" for="supContact">Contact Person</label>
+              <input type="text" class="form-control" id="supContact" name="contact_person">
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label" for="supPhone">Phone</label>
+              <input type="text" class="form-control" id="supPhone" name="phone">
+            </div>
+          </div>
+          <div class="row g-3">
+            <div class="col-sm-6">
+              <label class="form-label" for="supEmail">Email</label>
+              <input type="email" class="form-control" id="supEmail" name="email">
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label" for="supTerms">Payment Terms</label>
+              <select class="form-select" id="supTerms" name="payment_terms">
+                <option>Cash on Delivery</option>
+                <option>Net 7</option>
+                <option>Net 14</option>
+                <option>Net 30</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Supplier</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- New PO Modal -->
+<div class="modal fade" id="newPoModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title font-display fw-semibold">New Purchase Order</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form method="post" action="/purchases/create">
+        <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+        <div class="modal-body">
+          <div class="row g-3 mb-3">
+            <div class="col-md-7">
+              <label class="form-label" for="poSupplier">Supplier</label>
+              <select class="form-select" id="poSupplier" name="supplier_id" required>
+                <option value="">Select supplier...</option>
+                <% suppliers.forEach(function(s) { %>
+                  <option value="<%= s.id %>"><%= s.name %></option>
+                <% }); %>
+              </select>
+            </div>
+            <div class="col-md-5">
+              <label class="form-label" for="poExpected">Expected Delivery</label>
+              <input type="date" class="form-control" id="poExpected" name="expected_date">
+            </div>
+          </div>
+
+          <div style="font-size:12.5px; font-weight:600; color:var(--text-secondary); margin-bottom:8px;">Order Items</div>
+          <div id="poLines">
+            <div class="row g-2 mb-2 po-line">
+              <div class="col-6">
+                <select class="form-select po-product-select" name="product_id" required>
+                  <option value="">Select product...</option>
+                  <% products.forEach(function(p) { %>
+                    <option value="<%= p.id %>" data-cost="<%= p.buying_price %>"><%= p.name %> (stock: <%= p.stock_quantity %>)</option>
+                  <% }); %>
+                </select>
+              </div>
+              <div class="col-2">
+                <input type="number" min="1" class="form-control mono" name="quantity" placeholder="Qty" value="10" required>
+              </div>
+              <div class="col-3">
+                <input type="number" step="0.01" min="0" class="form-control mono po-cost-input" name="unit_cost" placeholder="Unit cost">
+              </div>
+              <div class="col-1 d-flex align-items-center">
+                <button type="button" class="btn btn-ghost btn-sm remove-po-line" aria-label="Remove line">&times;</button>
+              </div>
+            </div>
+          </div>
+          <button type="button" class="btn btn-outline-secondary btn-sm mb-3" id="addPoLineBtn">Add Item Row</button>
+
+          <div>
+            <label class="form-label" for="poNotes">Notes</label>
+            <input type="text" class="form-control" id="poNotes" name="notes" placeholder="Delivery instructions or reference">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create Order</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const container = document.getElementById('poLines');
+    const addBtn = document.getElementById('addPoLineBtn');
+    if (!container || !addBtn) return;
+
+    container.addEventListener('change', (e) => {
+      if (e.target.classList.contains('po-product-select')) {
+        const opt = e.target.options[e.target.selectedIndex];
+        const costInput = e.target.closest('.po-line').querySelector('.po-cost-input');
+        if (opt && opt.dataset.cost && costInput) {
+          costInput.value = opt.dataset.cost;
+        }
+      }
+    });
+
+    addBtn.addEventListener('click', () => {
+      const first = container.querySelector('.po-line');
+      const clone = first.cloneNode(true);
+      clone.querySelector('select').value = '';
+      clone.querySelector('input[name="quantity"]').value = '10';
+      clone.querySelector('input[name="unit_cost"]').value = '';
+      container.appendChild(clone);
+    });
+
+    container.addEventListener('click', (e) => {
+      if (e.target.classList.contains('remove-po-line')) {
+        if (container.querySelectorAll('.po-line').length > 1) {
+          e.target.closest('.po-line').remove();
+        }
+      }
+    });
+  })();
+</script>
+
+<%- include('../partials/footer') %>

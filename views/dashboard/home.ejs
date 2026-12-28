@@ -1,0 +1,236 @@
+<%
+  const topbarAction = `
+    <a href="/sales/" class="btn btn-primary btn-sm">New Sale</a>`;
+  const extraScripts = `
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <script>
+      (function () {
+        const ctx = document.getElementById('trendChart');
+        if (!ctx) return;
+        let chart;
+        function render() {
+          const cs = getComputedStyle(document.documentElement);
+          const accent = cs.getPropertyValue('--accent').trim();
+          const ok = cs.getPropertyValue('--ok').trim();
+          const muted = cs.getPropertyValue('--text-muted').trim();
+          const border = cs.getPropertyValue('--border').trim();
+          if (chart) chart.destroy();
+          chart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+              labels: ${JSON.stringify(chartLabels)},
+              datasets: [
+                { label: 'Revenue', data: ${JSON.stringify(chartRevenue)}, backgroundColor: accent, borderRadius: 4, barPercentage: 0.65 },
+                { label: 'Profit', data: ${JSON.stringify(chartProfit)}, backgroundColor: ok, borderRadius: 4, barPercentage: 0.65 }
+              ]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { position: 'top', align: 'end', labels: { color: muted, boxWidth: 10, boxHeight: 10, usePointStyle: true, pointStyle: 'rectRounded' } } },
+              scales: {
+                y: { beginAtZero: true, grid: { color: border }, ticks: { color: muted, font: { family: 'IBM Plex Mono', size: 11 } }, border: { display: false } },
+                x: { grid: { display: false }, ticks: { color: muted, font: { family: 'IBM Plex Mono', size: 11 } }, border: { display: false } }
+              }
+            }
+          });
+        }
+        render();
+        window.addEventListener('nexus:themechange', render);
+      })();
+    </script>`;
+%>
+<%- include('../partials/header', { title: 'Dashboard', pageTitle: 'Dashboard', topbarAction }) %>
+
+<div class="page-header">
+  <div>
+    <h1 class="page-title"><%= shop.name %></h1>
+    <p class="page-subtitle"><%= totalProducts %> active products · <%= customerCount %> customers · <%= lowStock.length %> low stock</p>
+  </div>
+  <div class="d-flex gap-2">
+    <% if (currentUser.can_manage_inventory) { %>
+    <a href="/inventory/products/add" class="btn btn-outline-secondary btn-sm">Add Product</a>
+    <% } %>
+    <% if (currentUser.can_view_reports) { %>
+    <a href="/reports/" class="btn btn-outline-secondary btn-sm">View Reports</a>
+    <% } %>
+  </div>
+</div>
+
+<!-- Single-Elevation KPI Strip -->
+<section class="kpi-strip" aria-label="Key metrics">
+  <div class="kpi-cell">
+    <div class="kpi-label">Today's revenue</div>
+    <div class="kpi-value">KSh <%= formatMoney(todayStats.revenue) %></div>
+    <div class="kpi-sub ok">Profit KSh <%= formatMoney(todayStats.profit) %></div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">Today's margin</div>
+    <div class="kpi-value"><%= todayStats.margin.toFixed(1) %>%</div>
+    <div class="kpi-sub"><%= todayStats.count %> completed sales</div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">This week</div>
+    <div class="kpi-value">KSh <%= formatMoney(weekStats.revenue) %></div>
+    <div class="kpi-sub">Avg KSh <%= formatMoney(weekStats.avgOrder) %> / order</div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">This month</div>
+    <div class="kpi-value">KSh <%= formatMoney(monthStats.revenue) %></div>
+    <div class="kpi-sub ok">Profit KSh <%= formatMoney(monthStats.profit) %></div>
+  </div>
+</section>
+
+<!-- ERP Operations Summary Strip -->
+<div class="erp-quick-strip">
+  <a href="/sessions/" class="erp-quick-item">
+    Register:
+    <% if (activeSession) { %>
+      <strong class="status-text ok">#<%= activeSession.id %> Open</strong>
+    <% } else { %>
+      <strong class="status-text warn">Closed</strong>
+    <% } %>
+  </a>
+  <a href="/quotations/?status=draft" class="erp-quick-item">
+    Draft Quotes: <strong><%= draftQuoteCount %></strong>
+  </a>
+  <% if (currentUser.can_manage_inventory) { %>
+  <a href="/purchases/" class="erp-quick-item">
+    Pending POs: <strong><%= openPoCount %></strong>
+  </a>
+  <% } %>
+  <a href="/inventory/customers" class="erp-quick-item">
+    Receivables: <strong>KSh <%= formatMoney(totalReceivables) %></strong>
+  </a>
+  <% if (currentUser.can_view_reports) { %>
+  <a href="/expenses/" class="erp-quick-item">
+    Net Profit (Month): <strong style="color:<%= monthNetProfit >= 0 ? 'var(--ok)' : 'var(--err)' %>;">KSh <%= formatMoney(monthNetProfit) %></strong>
+  </a>
+  <% } %>
+</div>
+
+<!-- 7-Day Trend + Top Products -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-8">
+    <div class="surface-card h-100">
+      <div class="surface-header">
+        <h2 class="surface-title">7-Day Revenue & Profit</h2>
+        <span class="meta-inline">Daily completed sales</span>
+      </div>
+      <div class="surface-body" style="height:260px;">
+        <canvas id="trendChart"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="surface-card h-100">
+      <div class="surface-header">
+        <h2 class="surface-title">Top Selling Products</h2>
+      </div>
+      <% if (topProducts.length > 0) { %>
+      <div class="table-responsive">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th class="text-num">Units</th>
+              <th class="text-num">Revenue</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% topProducts.forEach(function(p) { %>
+            <tr>
+              <td class="fw-medium"><%= p.name %></td>
+              <td class="text-num"><%= p.quantity %></td>
+              <td class="text-num">KSh <%= formatMoney(p.revenue) %></td>
+            </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+      <% } else { %>
+      <div class="surface-body" style="color:var(--text-muted);">No sales recorded yet.</div>
+      <% } %>
+    </div>
+  </div>
+</div>
+
+<!-- Low Stock & Recent Sales -->
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="surface-card h-100">
+      <div class="surface-header">
+        <h2 class="surface-title">Low Stock Alerts</h2>
+        <% if (currentUser.can_manage_inventory) { %>
+        <a href="/inventory/" style="font-size:12.5px; font-weight:500;">Manage stock</a>
+        <% } %>
+      </div>
+      <% if (lowStock.length > 0) { %>
+      <div class="table-responsive">
+        <table class="table">
+          <thead><tr><th>Product</th><th class="text-num">On Hand</th><th class="text-num">Reorder At</th></tr></thead>
+          <tbody>
+            <% lowStock.forEach(function(p) { %>
+            <tr>
+              <td class="fw-medium"><%= p.name %></td>
+              <td class="text-num"><span class="status-text <%= p.stock_quantity === 0 ? 'err' : 'warn' %>"><%= p.stock_quantity %></span></td>
+              <td class="text-num" style="color:var(--text-muted);"><%= p.low_stock_threshold %></td>
+            </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+      <% } else { %>
+      <div class="surface-body" style="color:var(--text-muted);">All products are stocked above alert thresholds.</div>
+      <% } %>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="surface-card h-100">
+      <div class="surface-header">
+        <h2 class="surface-title">Recent Sales</h2>
+        <a href="/sales/history" style="font-size:12.5px; font-weight:500;">View all</a>
+      </div>
+      <% if (recentSales.length > 0) { %>
+      <div class="table-responsive">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Receipt</th>
+              <th>Method</th>
+              <th>Status</th>
+              <th class="text-num">Total</th>
+              <th class="text-num">Time</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% recentSales.forEach(function(s) { %>
+            <tr>
+              <td><a href="/sales/receipt/<%= s.id %>" class="mono" style="font-weight:600;">#<%= s.id %></a></td>
+              <td style="color:var(--text-secondary);"><%= s.payment_method.toUpperCase() %></td>
+              <td>
+                <% if (s.status === 'refunded') { %>
+                <span class="status-text err">Refunded</span>
+                <% } else { %>
+                <span class="status-text ok">Completed</span>
+                <% } %>
+              </td>
+              <td class="text-num">KSh <%= formatMoney(s.total_amount) %></td>
+              <td class="text-num" style="color:var(--text-muted);"><%= formatDateTime(s.created_at, 'DD MMM HH:mm') %></td>
+            </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+      <% } else { %>
+      <div class="surface-body">
+        <p style="color:var(--text-muted); margin-bottom:12px;">No sales yet.</p>
+        <a href="/sales/" class="btn btn-primary btn-sm">Start First Sale</a>
+      </div>
+      <% } %>
+    </div>
+  </div>
+</div>
+
+<%- include('../partials/footer', { extraScripts }) %>

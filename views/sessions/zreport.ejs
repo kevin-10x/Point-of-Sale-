@@ -1,0 +1,106 @@
+<%- include('../partials/header', { title: 'Z-Report #' + session.id, pageTitle: 'Z-Report · Session #' + session.id }) %>
+
+<div class="page-header no-print">
+  <div>
+    <h1 class="page-title">Z-Report · Session #<%= session.id %></h1>
+    <p class="page-subtitle"><%= session.status === 'open' ? 'Live shift snapshot' : 'Closed register reconciliation' %></p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="/sessions/" class="btn btn-outline-secondary btn-sm">Back to Sessions</a>
+    <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">Print Report</button>
+  </div>
+</div>
+
+<div class="receipt-paper" style="max-width:720px; margin:0 auto;">
+  <div class="receipt-head">
+    <div class="receipt-shop"><%= shop ? shop.name : 'Nexus POS' %></div>
+    <div style="font-size:13px; color:var(--text-muted); margin-top:2px;">
+      Register Z-Report · Session #<%= session.id %>
+      <% if (branch) { %> · <%= branch.name %><% } %>
+    </div>
+    <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">
+      Status: <%= capitalize(session.status) %>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-3" style="font-size:13px;">
+    <div class="col-6">
+      <div style="color:var(--text-muted); font-size:12px;">Opened</div>
+      <div><%= formatDateTime(session.opened_at, 'DD MMM YYYY HH:mm') %></div>
+      <div style="color:var(--text-muted); font-size:12px;">By <%= openedBy ? openedBy.username : '—' %></div>
+    </div>
+    <div class="col-6 text-end">
+      <div style="color:var(--text-muted); font-size:12px;">Closed</div>
+      <div><%= session.closed_at ? formatDateTime(session.closed_at, 'DD MMM YYYY HH:mm') : 'Still open' %></div>
+      <div style="color:var(--text-muted); font-size:12px;">By <%= closedBy ? closedBy.username : '—' %></div>
+    </div>
+  </div>
+
+  <hr class="receipt-rule">
+
+  <div style="font-size:12.5px; font-weight:600; color:var(--text-muted); margin-bottom:8px;">Sales Summary</div>
+  <div class="summary-line"><span>Completed Orders</span><span class="mono"><%= summary.orderCount %></span></div>
+  <div class="summary-line"><span>Refunded Orders</span><span class="mono"><%= summary.refundCount %></span></div>
+  <div class="summary-line"><span>Total Revenue</span><span class="mono fw-semibold">KSh <%= formatMoney(summary.totalRevenue) %></span></div>
+  <div class="summary-line"><span>Gross Profit</span><span class="mono">KSh <%= formatMoney(summary.totalProfit) %></span></div>
+
+  <hr class="receipt-rule">
+
+  <div style="font-size:12.5px; font-weight:600; color:var(--text-muted); margin-bottom:8px;">Tender Breakdown</div>
+  <div class="summary-line"><span>Cash</span><span class="mono">KSh <%= formatMoney(summary.cashSales) %></span></div>
+  <div class="summary-line"><span>M-Pesa</span><span class="mono">KSh <%= formatMoney(summary.mpesaSales) %></span></div>
+  <div class="summary-line"><span>Card</span><span class="mono">KSh <%= formatMoney(summary.cardSales) %></span></div>
+  <div class="summary-line"><span>On Account (Credit)</span><span class="mono">KSh <%= formatMoney(summary.accountSales) %></span></div>
+
+  <hr class="receipt-rule">
+
+  <div style="font-size:12.5px; font-weight:600; color:var(--text-muted); margin-bottom:8px;">Drawer Reconciliation</div>
+  <div class="summary-line"><span>Opening Float</span><span class="mono">KSh <%= formatMoney(session.opening_balance) %></span></div>
+  <div class="summary-line"><span>Cash Sales</span><span class="mono">+KSh <%= formatMoney(summary.cashSales) %></span></div>
+  <div class="summary-line"><span>Cash In</span><span class="mono">+KSh <%= formatMoney(summary.cashIn) %></span></div>
+  <div class="summary-line"><span>Cash Out</span><span class="mono">-KSh <%= formatMoney(summary.cashOut) %></span></div>
+  <div class="summary-line fw-semibold" style="padding-top:6px; border-top:1px solid var(--border); color:var(--text);">
+    <span>Expected Cash</span>
+    <span class="mono">KSh <%= formatMoney(session.status === 'closed' ? session.closing_balance_expected : summary.expectedCash) %></span>
+  </div>
+  <% if (session.status === 'closed') { %>
+    <div class="summary-line"><span>Counted Cash</span><span class="mono">KSh <%= formatMoney(session.closing_balance_counted) %></span></div>
+    <div class="summary-line fw-semibold">
+      <span>Variance</span>
+      <span class="mono status-text <%= session.cash_difference === 0 ? 'ok' : (session.cash_difference < 0 ? 'err' : 'warn') %>">
+        <%= session.cash_difference > 0 ? '+' : '' %>KSh <%= formatMoney(session.cash_difference) %>
+      </span>
+    </div>
+  <% } %>
+
+  <% if (summary.movements.length > 0) { %>
+    <hr class="receipt-rule">
+    <div style="font-size:12.5px; font-weight:600; color:var(--text-muted); margin-bottom:8px;">Cash Movements</div>
+    <table class="table">
+      <thead>
+        <tr><th>Time</th><th>Type</th><th>Reason</th><th class="text-num">Amount</th></tr>
+      </thead>
+      <tbody>
+        <% summary.movements.forEach(function(m) { %>
+          <tr>
+            <td class="mono"><%= formatDateTime(m.created_at, 'HH:mm') %></td>
+            <td><span class="status-text <%= m.type === 'in' ? 'ok' : 'warn' %>"><%= m.type === 'in' ? 'In' : 'Out' %></span></td>
+            <td><%= m.reason %></td>
+            <td class="text-num"><%= m.type === 'in' ? '+' : '-' %>KSh <%= formatMoney(m.amount) %></td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  <% } %>
+
+  <% if (session.notes) { %>
+    <hr class="receipt-rule">
+    <div style="font-size:12.5px; color:var(--text-muted);">Notes: <%= session.notes %></div>
+  <% } %>
+
+  <div class="text-center mt-4 pt-2" style="font-size:11.5px; color:var(--text-muted);">
+    Generated by Nexus POS · Hauzral Technologies
+  </div>
+</div>
+
+<%- include('../partials/footer') %>

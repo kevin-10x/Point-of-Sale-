@@ -1,0 +1,96 @@
+<%- include('../partials/header', { title: 'Platform Admin', pageTitle: 'Platform Administration' }) %>
+
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Platform Administration</h1>
+    <p class="page-subtitle">Manage registered shops, subscription tiers, and account status.</p>
+  </div>
+</div>
+
+<section class="kpi-strip">
+  <div class="kpi-cell">
+    <div class="kpi-label">Total shops</div>
+    <div class="kpi-value"><%= totalShops %></div>
+    <div class="kpi-sub"><%= activeShops %> active</div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">Active shops</div>
+    <div class="kpi-value" style="color:var(--ok);"><%= activeShops %></div>
+    <div class="kpi-sub"><%= totalShops - activeShops %> suspended</div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">Total users</div>
+    <div class="kpi-value"><%= totalUsers %></div>
+    <div class="kpi-sub">Across all shops</div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">Platform revenue</div>
+    <div class="kpi-value">KSh <%= formatMoney(platformRevenue) %></div>
+    <div class="kpi-sub"><%= totalSales %> transactions</div>
+  </div>
+</section>
+
+<div class="surface-card">
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Shop</th>
+          <th>Contact</th>
+          <th>Plan</th>
+          <th>Status</th>
+          <th>Created</th>
+          <th style="min-width:290px;">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (shops.length > 0) { %>
+          <% shops.forEach(function(shop) { %>
+          <tr>
+            <td class="fw-medium"><%= shop.name %></td>
+            <td style="font-size:12.5px; color:var(--text-secondary);">
+              <div><%= shop.email || '—' %></div>
+              <div class="mono" style="color:var(--text-muted);"><%= shop.phone || '' %></div>
+            </td>
+            <td><%= capitalize(shop.subscription_plan) %> · <span style="color:var(--text-muted);"><%= shop.subscription_status %></span></td>
+            <td>
+              <span class="status-text <%= shop.is_active ? 'ok' : 'err' %>"><%= shop.is_active ? 'Active' : 'Suspended' %></span>
+            </td>
+            <td class="mono" style="font-size:12.5px; color:var(--text-muted);"><%= formatDateTime(shop.created_at, 'YYYY-MM-DD') %></td>
+            <td>
+              <div class="d-flex flex-wrap gap-1 align-items-center">
+                <form method="post" action="/admin/shops/<%= shop.id %>/toggle" class="d-inline">
+                  <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+                  <button class="btn btn-sm <%= shop.is_active ? 'btn-outline-danger' : 'btn-outline-secondary' %>">
+                    <%= shop.is_active ? 'Suspend' : 'Activate' %>
+                  </button>
+                </form>
+                <form method="post" action="/admin/shops/<%= shop.id %>/subscription" class="d-inline-flex gap-1">
+                  <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+                  <select name="subscription_plan" class="form-select form-select-sm" style="width:auto;">
+                    <option value="starter" <%= shop.subscription_plan === 'starter' ? 'selected' : '' %>>Starter</option>
+                    <option value="standard" <%= shop.subscription_plan === 'standard' ? 'selected' : '' %>>Standard</option>
+                    <option value="premium" <%= shop.subscription_plan === 'premium' ? 'selected' : '' %>>Premium</option>
+                  </select>
+                  <select name="subscription_status" class="form-select form-select-sm" style="width:auto;">
+                    <option value="trial" <%= shop.subscription_status === 'trial' ? 'selected' : '' %>>Trial</option>
+                    <option value="active" <%= shop.subscription_status === 'active' ? 'selected' : '' %>>Active</option>
+                    <option value="expired" <%= shop.subscription_status === 'expired' ? 'selected' : '' %>>Expired</option>
+                  </select>
+                  <button class="btn btn-sm btn-primary">Save</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          <% }); %>
+        <% } else { %>
+        <tr>
+          <td colspan="6" style="text-align:center; color:var(--text-muted); padding:3rem;">No shops registered yet.</td>
+        </tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<%- include('../partials/footer') %>

@@ -1,0 +1,89 @@
+<%
+  const extraScripts = `
+    <script>
+      (function () {
+        const buy = document.getElementById('buying_price');
+        const sell = document.getElementById('selling_price');
+        const preview = document.getElementById('marginPreview');
+        function update() {
+          const b = Number(buy.value) || 0;
+          const s = Number(sell.value) || 0;
+          if (s <= 0) {
+            preview.textContent = 'Enter prices to preview unit profit and margin.';
+            return;
+          }
+          const profit = s - b;
+          const pct = (profit / s) * 100;
+          preview.textContent = 'Unit profit: KSh ' + profit.toFixed(0) + ' · Margin: ' + pct.toFixed(1) + '%';
+          preview.style.color = profit >= 0 ? 'var(--ok)' : 'var(--err)';
+        }
+        buy?.addEventListener('input', update);
+        sell?.addEventListener('input', update);
+        update();
+      })();
+    </script>`;
+%>
+<%- include('../partials/header', { title, pageTitle }) %>
+
+<div class="page-header">
+  <div>
+    <h1 class="page-title"><%= title %></h1>
+    <p class="page-subtitle">Configure pricing, barcode, and stock alert thresholds.</p>
+  </div>
+</div>
+
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="surface-card">
+      <div class="surface-body" style="padding:24px;">
+        <form method="post" action="<%= formAction %>" novalidate>
+          <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+          <div class="row g-3">
+            <div class="col-md-8">
+              <label class="form-label" for="name">Product name</label>
+              <input type="text" id="name" name="name" class="form-control" value="<%= product.name || '' %>" required>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="barcode">Barcode</label>
+              <input type="text" id="barcode" name="barcode" class="form-control mono" value="<%= product.barcode || '' %>">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="category_id">Category</label>
+              <select id="category_id" name="category_id" class="form-select">
+                <option value="0">No category</option>
+                <% categories.forEach(function(c) { %>
+                <option value="<%= c.id %>" <%= Number(product.category_id) === c.id ? 'selected' : '' %>><%= c.name %></option>
+                <% }); %>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="buying_price">Buying price (KSh)</label>
+              <input type="number" id="buying_price" name="buying_price" class="form-control mono" step="0.01" min="0" value="<%= product.buying_price ?? '' %>" required>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="selling_price">Selling price (KSh)</label>
+              <input type="number" id="selling_price" name="selling_price" class="form-control mono" step="0.01" min="0" value="<%= product.selling_price ?? '' %>" required>
+            </div>
+            <div class="col-12">
+              <div id="marginPreview" class="mono" style="font-size:12.5px; color:var(--text-muted);"></div>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="stock_quantity">Stock quantity</label>
+              <input type="number" id="stock_quantity" name="stock_quantity" class="form-control mono" min="0" value="<%= product.stock_quantity ?? 0 %>" required>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="low_stock_threshold">Low stock threshold</label>
+              <input type="number" id="low_stock_threshold" name="low_stock_threshold" class="form-control mono" min="0" value="<%= product.low_stock_threshold ?? 5 %>" required>
+            </div>
+          </div>
+          <div class="mt-4 d-flex gap-2">
+            <button type="submit" class="btn btn-primary">Save Product</button>
+            <a href="/inventory/" class="btn btn-outline-secondary">Cancel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<%- include('../partials/footer', { extraScripts }) %>

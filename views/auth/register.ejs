@@ -1,0 +1,65 @@
+<%- include('../partials/header', { title: 'Register Shop', mainClass: 'auth-bg', suppressFlash: true }) %>
+
+<div class="auth-shell wide">
+  <div class="auth-brand">
+    <span class="brand-mark">N</span>
+    <span class="sidebar-brand-name" style="font-size:16px;">Nexus POS</span>
+  </div>
+
+  <h1 class="auth-title">Create your shop account</h1>
+  <p class="auth-subtitle">Set up your business profile and owner login to start ringing up sales.</p>
+
+  <% if (flashes && flashes.length > 0) { %>
+    <% flashes.forEach(function(msg) { %>
+      <div class="alert alert-<%= msg.category %> mb-3"><%= msg.message %></div>
+    <% }); %>
+  <% } %>
+
+  <form method="post" action="/register" novalidate>
+    <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+
+    <div style="font-size:12px; font-weight:600; color:var(--text-muted); margin-bottom:10px;">Shop details</div>
+    <div class="row g-3 mb-4">
+      <div class="col-sm-6">
+        <label class="form-label" for="shop_name">Shop name</label>
+        <input type="text" id="shop_name" name="shop_name" class="form-control" value="<%= formData.shop_name || '' %>" required>
+      </div>
+      <div class="col-sm-6">
+        <label class="form-label" for="shop_phone">Phone number</label>
+        <input type="text" id="shop_phone" name="shop_phone" class="form-control" value="<%= formData.shop_phone || '' %>" placeholder="0712345678">
+      </div>
+      <div class="col-sm-6">
+        <label class="form-label" for="shop_email">Shop email</label>
+        <input type="email" id="shop_email" name="shop_email" class="form-control" value="<%= formData.shop_email || '' %>">
+      </div>
+      <div class="col-sm-6">
+        <label class="form-label" for="shop_address">Location / address</label>
+        <input type="text" id="shop_address" name="shop_address" class="form-control" value="<%= formData.shop_address || '' %>">
+      </div>
+    </div>
+
+    <div style="font-size:12px; font-weight:600; color:var(--text-muted); margin-bottom:10px; padding-top:16px; border-top:1px solid var(--border);">Owner account</div>
+    <div class="row g-3 mb-4">
+      <div class="col-sm-4">
+        <label class="form-label" for="username">Username</label>
+        <input type="text" id="username" name="username" class="form-control" value="<%= formData.username || '' %>" required>
+      </div>
+      <div class="col-sm-4">
+        <label class="form-label" for="email">Email</label>
+        <input type="email" id="email" name="email" class="form-control" value="<%= formData.email || '' %>">
+      </div>
+      <div class="col-sm-4">
+        <label class="form-label" for="password">Password</label>
+        <input type="password" id="password" name="password" class="form-control" minlength="6" required>
+      </div>
+    </div>
+
+    <div class="d-flex gap-2">
+      <button type="submit" class="btn btn-primary">Create Shop</button>
+      <a href="/login" class="btn btn-outline-secondary">Back to Sign In</a>
+    </div>
+  </form>
+  <p class="text-center mt-4 mb-0 auth-credit">A product of Hauzral Technologies</p>
+</div>
+
+<%- include('../partials/footer') %>

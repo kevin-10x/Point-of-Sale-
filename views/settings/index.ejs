@@ -1,0 +1,56 @@
+<%- include('../partials/header', { title: 'Settings', pageTitle: 'Settings' }) %>
+
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Shop Settings</h1>
+    <p class="page-subtitle">Update business details, tax rate, and printed receipt footer.</p>
+  </div>
+</div>
+
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="surface-card">
+      <div class="surface-header">
+        <h2 class="surface-title">Business Profile & Receipts</h2>
+      </div>
+      <div class="surface-body" style="padding:24px;">
+        <form method="post" action="/settings/">
+          <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label" for="name">Shop name</label>
+              <input type="text" id="name" name="name" class="form-control" value="<%= shop.name %>" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="phone">Phone number</label>
+              <input type="text" id="phone" name="phone" class="form-control mono" value="<%= shop.phone || '' %>">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="email">Email</label>
+              <input type="email" id="email" name="email" class="form-control" value="<%= shop.email || '' %>">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="tax_rate">Sales tax / VAT rate (%)</label>
+              <input type="number" id="tax_rate" name="tax_rate" class="form-control mono" step="0.1" min="0" max="50" value="<%= shop.tax_rate || 0 %>">
+              <div class="form-text">Set to 0 to disable tax calculation at checkout.</div>
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="address">Address / location</label>
+              <input type="text" id="address" name="address" class="form-control" value="<%= shop.address || '' %>">
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="receipt_footer">Receipt footer message</label>
+              <textarea id="receipt_footer" name="receipt_footer" class="form-control" rows="3"><%= shop.receipt_footer || '' %></textarea>
+            </div>
+          </div>
+          <div class="mt-4 d-flex gap-2">
+            <button type="submit" class="btn btn-primary">Save Settings</button>
+            <a href="/dashboard/" class="btn btn-outline-secondary">Back to Dashboard</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<%- include('../partials/footer') %>

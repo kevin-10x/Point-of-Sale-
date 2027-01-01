@@ -5,6 +5,7 @@ const amountMinor = 50000;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const refOK = r => typeof r === "string" && /^hzb-test-[a-f0-9-]{36}$/.test(r);
 const channelOK = c => ["mobile_money","card"].includes(c);
+const accessOK = c => typeof c === "string" && /^(?!sk_|pk_|whsec_)[A-Za-z0-9_-]{8,128}$/.test(c);
 const ISO = v => typeof v === "string" && Number.isFinite(Date.parse(v)) && new Date(v).toISOString() === v;
 function requireValue(ok, code) { if (!ok) throw Object.assign(new Error(code),{code}); }
 function checkoutURL(raw) {
@@ -37,9 +38,17 @@ function validatedResponse(value) {
     requireValue(r && refOK(r.reference) && r.amountMinor === amountMinor && r.currency === "KES" &&
       channelOK(r.channel) && ["initialization-uncertain","awaiting-verification"].includes(r.status) &&
       !p.active, "bad-response");
+    requireValue(typeof r.ownerMayResume === "boolean" && typeof r.popupAvailable === "boolean" &&
+      (r.accessCode === null || accessOK(r.accessCode)), "bad-response");
     const url = checkoutURL(r.checkoutUrl);
-    requireValue((r.status === "awaiting-verification") === Boolean(url), "bad-response");
-    pending = {reference:r.reference, amountMinor, currency:"KES", channel:r.channel, status:r.status, checkoutUrl:url};
+    // The central service alone resolves the exact initiating signed actor. No older
+    // response without these explicit permission fields can expose a resume credential.
+    requireValue(r.ownerMayResume ? ((r.status === "awaiting-verification") === Boolean(url)) :
+      (!url && r.accessCode === null && !r.popupAvailable), "bad-response");
+    requireValue(r.popupAvailable === Boolean(r.ownerMayResume && url && accessOK(r.accessCode)), "bad-response");
+    requireValue(r.accessCode === null || r.popupAvailable, "bad-response");
+    pending = {reference:r.reference, amountMinor, currency:"KES", channel:r.channel, status:r.status,
+      checkoutUrl:url, accessCode:r.accessCode, ownerMayResume:r.ownerMayResume, popupAvailable:r.popupAvailable};
   }
   requireValue(value.verification === undefined || ["pending","confirmed"].includes(value.verification), "bad-response");
   return {mode:"test",product,amountMinor,currency:"KES",intervalDays:30,autoRenew:false,productionEntitlement:false,

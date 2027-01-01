@@ -20,7 +20,7 @@
     <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
     <input type="hidden" name="channel" value="<%= channel %>">
     <input type="hidden" name="requestKey" value="<%= requestKeys[channel] || '' %>">
-    <button type="submit" class="btn btn-primary w-100" <%= canCheckout ? "" : "disabled aria-disabled=true" %>>Open <%= channel === "mobile_money" ? "mobile money" : "card" %> test checkout</button>
+    <button type="submit" class="btn btn-primary w-100" <%= canCheckout ? "" : "disabled aria-disabled=true" %>>Prepare <%= channel === "mobile_money" ? "mobile money" : "card" %> test checkout</button>
   </form>
   <% } %>
 </section>
@@ -31,7 +31,18 @@
     <article class="plan-box mb-2">
       <strong>KSh 500 · <%= p.channel === "mobile_money" ? "Mobile money" : "Card" %> · Pending – not activated</strong>
       <p class="mono" style="overflow-wrap:anywhere"><%= p.reference %></p>
-      <% if (p.checkoutUrl) { %><a class="btn btn-outline-secondary" href="<%= p.checkoutUrl %>" rel="noreferrer">Resume same test checkout</a><% } else { %><p>Checkout initialization uncertain. Reconcile the saved reference in the test service; do not start another checkout.</p><% } %>
+      <% if (popupEnabled) { %>
+        <button type="button" class="btn btn-primary w-100 mb-2" data-popup-button data-reference="<%= p.reference %>" data-csrf="<%= csrfToken %>">Open secure Paystack test popup</button>
+        <p role="status" aria-live="polite" id="popup-status">Only enter provider-supplied test authentication details inside Paystack or the bank's official authentication interface. Hauzral never asks for card details, PINs or OTPs.</p>
+      <% } %>
+      <% if (p.ownerMayResume && p.checkoutUrl) { %>
+        <form method="post" action="/billing/paystack/resume" class="mb-2">
+          <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+          <input type="hidden" name="reference" value="<%= p.reference %>">
+          <button class="btn btn-outline-secondary w-100">Open same checkout on Paystack (fallback)</button>
+        </form>
+        <p>Use fallback only if the popup is closed or unavailable. It opens the same transaction, never creates a new one.</p>
+      <% } else { %><p>Checkout resume unavailable for this session or initialization uncertain. Check the existing reference; do not start another checkout.</p><% } %>
       <form method="post" action="/billing/paystack/verify" class="mt-2">
         <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
         <input type="hidden" name="reference" value="<%= p.reference %>">
@@ -49,4 +60,5 @@
     </article>
   <% } %>
 </section>
+<% if (popupEnabled) { %><script type="module" src="/static/js/paystack-popup.js"></script><% } %>
 <%- include('../partials/footer') %>

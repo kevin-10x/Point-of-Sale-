@@ -45,5 +45,6 @@ export function startStage(env = process.env) {
   if (backend === "central-test" && env.NEXUS_CENTRAL_TEST_ENABLED === "1") {
     centralBilling=createCentralNexusBilling({origin:env.NEXUS_CENTRAL_BILLING_ORIGIN,assertionKey:env.NEXUS_CENTRAL_ASSERTION_KEY});
   }
-  return { identity, ledger, billing, centralBilling, backend, prices, directory };
+  const popupEnabled=Boolean(backend === "central-test" && centralBilling && env.NEXUS_CENTRAL_POPUP_ENABLED === "1");
+  return { identity, ledger, billing, centralBilling, popupEnabled, backend, prices, directory };
 }

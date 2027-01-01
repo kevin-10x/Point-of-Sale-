@@ -28,9 +28,14 @@ router.get("/", requireLogin, requireRole("owner"), async (req, res) => {
       }
     } catch { serviceUnavailable = true; }
     const canCheckout = Boolean(state && !state.testPass.active && !state.pending && req.session.centralKeys);
+    const popupEnabled=Boolean(req.stageRuntime.popupEnabled && state?.pending?.ownerMayResume && state.pending.popupAvailable);
+    // Only the authenticated, exact initiating actor's page may load official InlineJS.
+    // Keep other routes (including login, operations and JSON) on the strict base CSP.
+    if (popupEnabled) res.set("Content-Security-Policy",
+      "default-src 'self'; script-src 'self' 'unsafe-inline' https://js.paystack.co/v2/inline.js; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; frame-src https://checkout.paystack.com https://standard.paystack.co; form-action 'self' https://checkout.paystack.com; base-uri 'none'; connect-src 'self' https://api.paystack.co https://checkout.paystack.com https://standard.paystack.co https://js.paystack.co");
     return res.render("billing/central-stage", {
       title:"Private central test billing",pageTitle:"Private central test billing",
-      enabled:Boolean(central),state,serviceUnavailable,canCheckout,
+      enabled:Boolean(central),state,serviceUnavailable,canCheckout,popupEnabled,
       requestKeys:req.session.centralKeys || {}, lastPending:req.session.centralLastPending || null,
       dateEAT:value=>new Intl.DateTimeFormat("en-KE",{dateStyle:"medium",timeStyle:"short",timeZone:"Africa/Nairobi"}).format(new Date(value))+" EAT"
     });
@@ -79,8 +84,10 @@ router.post("/paystack/initialize", requireLogin, requireRole("owner"), async (r
     try {
       const state=await req.stageRuntime.centralBilling.checkout(req.stageOwner,requestKey,channel);
       req.session.centralLastPending=state.pending?.reference || null;
-      if (state.pending?.checkoutUrl) return res.redirect(303,state.pending.checkoutUrl);
-      flash(req,"warning",state.testPass.active?"Test pass already active; no new checkout":"Payment pending. Check the saved reference; do not initiate another.");
+      flash(req,"warning",state.testPass.active?"Test pass already active; no new checkout":
+        "Payment intent saved. Open its Paystack checkout or check the reference below. Never pay twice.");
+      // Never automatically redirect to a provider link or auto-open a popup after initialize.
+      // The initiating owner must explicitly choose the saved intent's next action.
     } catch { flash(req,"warning","Test checkout response unavailable. Reopen billing to recover the stored reference; do not pay twice."); }
     return res.redirect(303,"/billing/");
   }
@@ -104,6 +111,25 @@ router.post("/paystack/initialize", requireLogin, requireRole("owner"), async (r
   }
   return res.redirect(303, "/billing/");
 });
+async function currentCentralResume(req,res,kind) {
+  if (req.stageRuntime?.backend !== "central-test" || !req.stageRuntime.centralBilling || !req.stageOwner) return unavailable(req,res);
+  if (kind === "popup" && !req.stageRuntime.popupEnabled) return unavailable(req,res);
+  if (Object.keys(req.body||{}).some(k=>!["csrf_token","reference"].includes(k))) return res.status(400).json({error:"Reference only"});
+  try {
+    const state=await req.stageRuntime.centralBilling.status(req.stageOwner);
+    const p=state.pending;
+    if (!p || p.reference !== req.body.reference || !p.ownerMayResume) return res.status(404).json({error:"Checkout not available for this actor"});
+    if (kind === "popup") {
+      if (!p.popupAvailable || !p.accessCode) return res.status(409).json({error:"Popup unavailable; use the saved checkout fallback"});
+      return res.status(200).json({mode:"test",productionEntitlement:false,reference:p.reference,accessCode:p.accessCode});
+    }
+    if (!p.checkoutUrl) return res.status(409).json({error:"Checkout link unavailable; check the saved reference"});
+    return res.redirect(303,p.checkoutUrl);
+  } catch { return res.status(503).json({error:"Checkout status unavailable. Recheck the saved reference; do not pay twice."}); }
+}
+router.post("/paystack/popup",requireLogin,requireRole("owner"),(req,res)=>currentCentralResume(req,res,"popup"));
+router.post("/paystack/resume",requireLogin,requireRole("owner"),(req,res)=>currentCentralResume(req,res,"redirect"));
+
 function ownsReference(req, ref) {
   if (typeof ref !== "string" || ref.length > 80) return false;
   return req.stageRuntime.ledger.find(ref)?.tenantId === req.stageOwner.tenantId;

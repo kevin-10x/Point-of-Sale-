@@ -106,7 +106,7 @@ if (stage) app.use((req,res,next) => {
   const readOnly = new Set(["/","/login","/health","/billing","/billing/paystack/callback","/dashboard","/inventory",
     "/inventory/moves","/inventory/customers","/inventory/branches","/inventory/users","/sales","/sales/history",
     "/sessions","/quotations","/purchases","/reports","/expenses","/settings"]);
-  const safePosts = new Set(["/login","/logout","/billing/paystack/initialize","/billing/paystack/verify","/billing/subscribe"]);
+  const safePosts = new Set(["/login","/logout","/billing/paystack/initialize","/billing/paystack/verify","/billing/paystack/popup","/billing/paystack/resume","/billing/subscribe"]);
   if (!(req.method === "GET" && readOnly.has(path)) && !(req.method === "POST" && safePosts.has(path))) {
     return res.status(403).send("Private stage: action unavailable; synthetic read-only operation screens");
   }

@@ -7,11 +7,9 @@
   </div>
 </div>
 
-<% if (!mpesaEnabled) { %>
-<div class="alert alert-warning mb-4">
-  M-Pesa live mode is currently disabled. Plan upgrades simulate payment confirmation immediately.
+<div class="alert alert-warning mb-4" role="status">
+  Paystack test-mode subscription checkout is being prepared. Payment collection and plan activation are disabled in this demo until persistent owner accounts and a durable payment ledger are available. No money is accepted. Retail checkout is separate.
 </div>
-<% } %>
 
 <div class="plan-grid mb-4">
   <% Object.entries(plans).forEach(function([key, plan]) { %>
@@ -26,23 +24,16 @@
     <p style="font-size:12.5px; color:var(--text-muted); margin-bottom:18px;">
       <%= key === 'starter' ? 'For single-counter retail shops.' : (key === 'standard' ? 'For growing stores with multiple cashiers.' : 'For multi-branch operations and reporting.') %>
     </p>
-    <form method="post" action="/billing/subscribe" style="margin-top:auto;">
-      <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
-      <input type="hidden" name="plan" value="<%= key %>">
-      <div class="mb-2">
-        <input type="tel" name="phone" class="form-control form-control-sm mono" placeholder="M-Pesa phone (07...)" required>
-      </div>
-      <button type="submit" class="btn btn-sm <%= shop.subscription_plan === key ? 'btn-outline-secondary' : 'btn-primary' %> w-100">
-        <%= shop.subscription_plan === key ? 'Renew Plan' : 'Switch with M-Pesa' %>
-      </button>
-    </form>
+    <button type="button" class="btn btn-sm btn-outline-secondary w-100" style="margin-top:auto;" disabled aria-disabled="true">
+      Paystack test checkout unavailable
+    </button>
   </div>
   <% }); %>
 </div>
 
 <div class="surface-card">
   <div class="surface-header">
-    <h2 class="surface-title">Payment History</h2>
+    <h2 class="surface-title">Previous demo payment history</h2>
   </div>
   <div class="table-responsive">
     <table class="table">

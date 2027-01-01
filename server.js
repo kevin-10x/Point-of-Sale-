@@ -27,6 +27,11 @@ app.set("trust proxy", 1);
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
 
+// No Paystack payment event can affect this in-memory deployment.
+app.post("/billing/paystack/webhook", (_req, res) => {
+  res.status(503).json({ error: "Paystack test webhook unavailable", enabled: false });
+});
+
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 app.use("/static", express.static(path.join(__dirname, "public")));

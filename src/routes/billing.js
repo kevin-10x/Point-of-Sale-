@@ -1,8 +1,7 @@
 import express from "express";
 import { config } from "../config.js";
 import { db } from "../store.js";
-import { flash, getShopId, requireLogin, requireRole } from "../middleware.js";
-import { initiateSubscriptionPayment } from "../paymentHandlers.js";
+import { getShopId, requireLogin, requireRole } from "../middleware.js";
 
 const router = express.Router();
 
@@ -31,32 +30,14 @@ router.get("/", requireLogin, requireRole("owner"), (req, res) => {
   });
 });
 
-router.post("/subscribe", requireLogin, requireRole("owner"), async (req, res) => {
-  const plan = req.body.plan;
-  const phone = String(req.body.phone || "").trim();
-
-  if (!phone) {
-    flash(req, "danger", "Enter your M-Pesa phone number.");
-    return res.redirect("/billing/");
-  }
-
-  try {
-    const payment = await initiateSubscriptionPayment({
-      shopId: getShopId(req),
-      userId: req.currentUser.id,
-      phone,
-      plan,
-    });
-    if (payment.status === "completed") {
-      flash(req, "success", "Subscription activated successfully.");
-      return res.redirect("/billing/");
-    }
-    return res.redirect(`/billing/pending/${payment.id}`);
-  } catch (e) {
-    flash(req, "danger", e.message);
-    return res.redirect("/billing/");
-  }
-});
+// SaaS money handling is deliberately disabled: the demo reuses numeric tenant IDs
+// and stores all identities, sessions and records in memory. Configuration alone cannot fix that.
+function unavailable(_req, res) {
+  return res.status(503).json({ error: "Subscription payments unavailable: persistent owner accounts and billing storage required.", mode: "test", enabled: false });
+}
+router.post("/subscribe", requireLogin, requireRole("owner"), unavailable);
+router.post("/paystack/initialize", requireLogin, requireRole("owner"), unavailable);
+router.get("/paystack/callback", requireLogin, requireRole("owner"), unavailable);
 
 router.get("/pending/:paymentId", requireLogin, requireRole("owner"), (req, res) => {
   const paymentId = parseInt(req.params.paymentId, 10);

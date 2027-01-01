@@ -35,6 +35,22 @@ jobs:
         with:
           context: .
           push: false
+          load: true
           tags: nexus-pos:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Smoke-test container without external network
+        run: |
+          set -eu
+          cid=$(docker run -d --network none -e MPESA_ENABLED=false -e SECRET_KEY=fixture-ci-session-key nexus-pos:ci)
+          trap 'docker rm -f "$cid" >/dev/null 2>&1 || true' EXIT
+          for attempt in $(seq 1 20); do
+            if docker exec "$cid" node -e "fetch('http://127.0.0.1:3000/health').then(async r => { const d=await r.json(); if(!r.ok||d.database!=='in-memory') process.exitCode=1 }).catch(()=>{process.exitCode=1})"; then
+              docker exec "$cid" node -e "fetch('http://127.0.0.1:3000/billing/paystack/webhook',{method:'POST'}).then(r=>{if(r.status!==503)process.exitCode=1}).catch(()=>{process.exitCode=1})"
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs "$cid"
+          exit 1

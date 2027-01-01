@@ -63,10 +63,7 @@ router.post("/shops/:shopId/subscription", requireLogin, requireSuperAdmin, (req
       message: "Shop not found.",
     });
   }
-  shop.subscription_plan = req.body.subscription_plan || shop.subscription_plan;
-  shop.subscription_status = req.body.subscription_status || shop.subscription_status;
-  flash(req, "success", `Subscription updated for ${shop.name}.`);
-  return res.redirect("/admin/shops");
+  return res.status(503).json({error:"Demo subscription activation disabled; no verified payment."});
 });
 
 export default router;

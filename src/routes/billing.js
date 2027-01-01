@@ -60,9 +60,7 @@ router.get("/", requireLogin, requireRole("owner"), async (req, res) => {
     title: "Billing",
     pageTitle: "Subscription & Billing",
     shop,
-    plans: config.SUBSCRIPTION_PLANS,
     recentPayments,
-    mpesaEnabled: config.MPESA_ENABLED,
   });
 });
 

@@ -3,7 +3,7 @@
 <div class="page-header">
   <div>
     <h1 class="page-title">Platform Administration</h1>
-    <p class="page-subtitle">Manage registered shops, subscription tiers, and account status.</p>
+    <p class="page-subtitle">Review synthetic shop records and demo account status; payment or subscription activation disabled.</p>
   </div>
 </div>
 
@@ -65,20 +65,7 @@
                     <%= shop.is_active ? 'Suspend' : 'Activate' %>
                   </button>
                 </form>
-                <form method="post" action="/admin/shops/<%= shop.id %>/subscription" class="d-inline-flex gap-1">
-                  <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
-                  <select name="subscription_plan" class="form-select form-select-sm" style="width:auto;">
-                    <option value="starter" <%= shop.subscription_plan === 'starter' ? 'selected' : '' %>>Starter</option>
-                    <option value="standard" <%= shop.subscription_plan === 'standard' ? 'selected' : '' %>>Standard</option>
-                    <option value="premium" <%= shop.subscription_plan === 'premium' ? 'selected' : '' %>>Premium</option>
-                  </select>
-                  <select name="subscription_status" class="form-select form-select-sm" style="width:auto;">
-                    <option value="trial" <%= shop.subscription_status === 'trial' ? 'selected' : '' %>>Trial</option>
-                    <option value="active" <%= shop.subscription_status === 'active' ? 'selected' : '' %>>Active</option>
-                    <option value="expired" <%= shop.subscription_status === 'expired' ? 'selected' : '' %>>Expired</option>
-                  </select>
-                  <button class="btn btn-sm btn-primary">Save</button>
-                </form>
+                <button type="button" class="btn btn-sm btn-outline-secondary" disabled>Demo plan activation unavailable</button>
               </div>
             </td>
           </tr>

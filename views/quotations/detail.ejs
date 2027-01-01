@@ -94,16 +94,16 @@
         </div>
         <div class="surface-body">
           <p style="font-size:13px; color:var(--text-secondary); margin-bottom:16px;">
-            Converting deducts stock from inventory, logs stock moves, and generates a receipt immediately.
+            Converting records a synthetic demo cash/credit sale and sample inventory movement only; no electronic payment is collected or confirmed.
           </p>
           <form method="post" action="/quotations/<%= quote.id %>/convert">
             <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
             <div class="mb-3">
               <label class="form-label" for="convertMethod">Payment Method</label>
               <select class="form-select" id="convertMethod" name="payment_method">
-                <option value="cash">Cash</option>
-                <option value="mpesa">M-Pesa</option>
-                <option value="card">Card</option>
+                <option value="cash">Synthetic cash record</option>
+                <option value="mpesa" disabled>M-Pesa unavailable</option>
+                <option value="card" disabled>Card unavailable</option>
                 <% if (customer) { %>
                   <option value="account">Customer Account (Credit)</option>
                 <% } %>
@@ -118,7 +118,7 @@
                 <% }); %>
               </select>
             </div>
-            <button type="submit" class="btn btn-primary w-100">Convert to Sale</button>
+            <button type="submit" class="btn btn-primary w-100">Record demo sale</button>
           </form>
         </div>
       </div>

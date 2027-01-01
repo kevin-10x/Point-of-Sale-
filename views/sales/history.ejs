@@ -79,7 +79,7 @@
           <tr data-sale-row
               data-method="<%= s.payment_method %>"
               data-status="<%= s.status %>"
-              data-search="#<%= s.id %> <%= s.cashier ? s.cashier.username : '' %> <%= s.customer ? s.customer.name : '' %> <%= s.mpesa_receipt_number || '' %>">
+              data-search="#<%= s.id %> <%= s.cashier ? s.cashier.username : '' %> <%= s.customer ? s.customer.name : '' %>">
             <td class="mono" style="font-weight:600;"><a href="/sales/receipt/<%= s.id %>">#<%= s.id %></a></td>
             <td class="mono" style="color:var(--text-muted); font-size:12.5px;"><%= formatDateTime(s.created_at, 'YYYY-MM-DD HH:mm') %></td>
             <td><%= s.cashier ? s.cashier.username : '—' %></td>

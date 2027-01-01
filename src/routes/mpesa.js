@@ -1,34 +1,21 @@
 import express from "express";
 import { db } from "../store.js";
 import { isShopAccessible, requireLogin } from "../middleware.js";
-import { processStkCallback, queryPaymentStatus } from "../paymentHandlers.js";
 
 const router = express.Router();
 
-router.post("/callback", (req, res) => {
-  processStkCallback(req.body || {});
-  return res.json({ ResultCode: 0, ResultDesc: "Accepted" });
+// Do not acknowledge or mutate anything from the old unsigned provider callback.
+router.post("/callback", (_req, res) => {
+  res.status(503).json({ error: "Legacy M-Pesa callback disabled; no payment confirmed." });
 });
 
-router.get("/status/:paymentId", requireLogin, async (req, res) => {
-  const paymentId = parseInt(req.params.paymentId, 10);
-  let payment = db.mpesaPayments.get(paymentId);
-  if (!payment || !isShopAccessible(req, payment)) {
-    return res.status(404).json({ error: "Not found" });
-  }
-
-  if (payment.status === "pending") {
-    payment = await queryPaymentStatus(payment);
-  }
-
-  return res.json({
-    id: payment.id,
-    status: payment.status,
-    payment_type: payment.payment_type,
-    sale_id: payment.sale_id,
-    result_desc: payment.result_desc,
-    mpesa_receipt: payment.mpesa_receipt_number,
-  });
+router.get("/status/:paymentId", requireLogin, (req, res) => {
+  const id = Number(req.params.paymentId);
+  const payment = Number.isSafeInteger(id) && id > 0 ? db.mpesaPayments.get(id) : null;
+  if (!payment || !isShopAccessible(req, payment)) return res.status(404).json({ error:"Not found" });
+  res.set("Cache-Control","no-store");
+  // Any old pending or simulated completed row is explicitly unverified, not a receipt.
+  return res.status(503).json({ status:"unverified", paymentConfirmed:false,
+    error:"Legacy payment verification unavailable; reconcile independently before collecting again." });
 });
-
 export default router;

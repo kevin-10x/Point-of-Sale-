@@ -249,7 +249,7 @@
     <% } %>
 
     <main class="<%= typeof mainClass !== 'undefined' ? mainClass : 'page-content' %>">
-      <% if (saasStage && currentUser.is_authenticated) { %><div role="status" class="alert alert-warning">PRIVATE STAGING · Synthetic data · Read-only shop operations · No real money or production licence activation</div><% } %>
+      <% if (currentUser.is_authenticated) { %><div role="status" class="alert alert-warning"><%= saasStage ? "PRIVATE STAGING · Synthetic data · Read-only shop operations · No real money or production licence activation" : "DEMO · Synthetic, in-memory records can reset · No live electronic payment or plan activation" %></div><% } %>
       <% if (typeof suppressFlash === 'undefined' || !suppressFlash) { %>
         <% if (flashes && flashes.length > 0) { %>
           <div class="mb-3">

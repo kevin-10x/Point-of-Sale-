@@ -9,15 +9,9 @@ export const config = {
   SECRET_KEY: process.env.SECRET_KEY || "dev-secret-change-in-production",
   SESSION_LIFETIME_MS: 12 * 60 * 60 * 1000, // 12 hours
 
-  // M-Pesa Daraja (Safaricom)
-  MPESA_ENABLED: process.env.NEXUS_SAAS_STAGE !== "1" && (process.env.MPESA_ENABLED || "false").toLowerCase() === "true",
-  MPESA_ENVIRONMENT: process.env.MPESA_ENVIRONMENT || "sandbox",
-  MPESA_CONSUMER_KEY: process.env.MPESA_CONSUMER_KEY || "",
-  MPESA_CONSUMER_SECRET: process.env.MPESA_CONSUMER_SECRET || "",
-  MPESA_SHORTCODE: process.env.MPESA_SHORTCODE || "",
-  MPESA_PASSKEY: process.env.MPESA_PASSKEY || "",
-  MPESA_CALLBACK_URL: process.env.MPESA_CALLBACK_URL || "",
-  MPESA_TRANSACTION_TYPE: process.env.MPESA_TRANSACTION_TYPE || "CustomerPayBillOnline",
+  // Direct merchant M-Pesa is hard-disabled until a separately approved integration.
+  // An inherited environment flag or legacy credential cannot re-enable it.
+  MPESA_ENABLED: false,
 
   SUBSCRIPTION_PLANS: {
     starter: { name: "Starter", price: 500, label: "KES 500/month" },

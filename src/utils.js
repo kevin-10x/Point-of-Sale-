@@ -112,6 +112,11 @@ export function createSaleFromCart({
   amountTendered = null,
   splitBreakdown = null,
 }) {
+  // Final domain-level safeguard: no route (including quote conversion or a legacy
+  // callback) may create an unverified electronic sale or a fabricated receipt.
+  if (!["cash","account"].includes(paymentMethod) || mpesaReceiptNumber || splitBreakdown) {
+    throw new Error("Electronic payment unavailable; no sale or stock change made.");
+  }
   let { totalAmount: subtotalAmount, totalCost, totalProfit, lineItems } = calculateSaleTotals(cartItems);
 
   const manualDiscount = computeDiscount(subtotalAmount, discountAmount, discountType);
@@ -152,20 +157,6 @@ export function createSaleFromCart({
     throw new Error("Please select a customer for On-Account (credit) sales.");
   }
 
-  let validatedSplit = null;
-  if (paymentMethod === "split") {
-    const sCash = Math.max(0, Number(splitBreakdown?.cash) || 0);
-    const sMpesa = Math.max(0, Number(splitBreakdown?.mpesa) || 0);
-    const sCard = Math.max(0, Number(splitBreakdown?.card) || 0);
-    const sum = sCash + sMpesa + sCard;
-    if (Math.abs(sum - totalAmount) > 1) {
-      throw new Error(
-        `Split amounts (KSh ${formatMoney(sum)}) must equal total due (KSh ${formatMoney(totalAmount)}).`
-      );
-    }
-    validatedSplit = { cash: sCash, mpesa: sMpesa, card: sCard };
-  }
-
   const tenderedNum =
     paymentMethod === "cash" && amountTendered !== null && amountTendered !== ""
       ? Number(amountTendered)
@@ -192,8 +183,8 @@ export function createSaleFromCart({
     points_earned: pointsEarned,
     points_redeemed: redeemedPts,
     payment_method: paymentMethod || "cash",
-    split_breakdown: validatedSplit,
-    mpesa_receipt_number: mpesaReceiptNumber || null,
+    split_breakdown: null,
+    mpesa_receipt_number: null,
     status: "completed",
     notes: notes ? String(notes).trim() : null,
     created_at: new Date(),

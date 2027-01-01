@@ -33,7 +33,7 @@ if (stage) {
         req.get("origin") !== "http://127.0.0.1:" + config.PORT) return res.status(403).send("Cross-origin request denied");
     res.set({
       "Cache-Control": "no-store",
-      "Referrer-Policy": "no-referrer",
+      "Referrer-Policy": "same-origin",
       "X-Content-Type-Options": "nosniff",
       "X-Robots-Tag": "noindex, nofollow",
       "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; form-action 'self' https://checkout.paystack.com; base-uri 'none'; connect-src 'self'"

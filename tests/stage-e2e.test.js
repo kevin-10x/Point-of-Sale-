@@ -63,7 +63,7 @@ test("private existing app staging: persistent owner/session, tenant isolation, 
   async function login(c,user,password) {
     const token=csrf(await (await c.req("/login")).text());
     const old=c.cookie;
-    const r=await c.req("/login",{csrf_token:token,username:user,password});
+    const r=await c.req("/login",{csrf_token:token,username:user,password},{headers:{origin}});
     assert.equal(r.status,302);
     assert.notEqual(c.cookie,old,"login rotates session cookie");
   }
@@ -91,13 +91,16 @@ test("private existing app staging: persistent owner/session, tenant isolation, 
   assert.equal((await a.req("/admin/shops")).status,403);
   assert.equal((await a.req("/sales/checkout",{csrf_token:csrf(aInventory)||"invalid"})).status,403);
   assert.equal((await a.req("/api/mpesa/callback",{fake:"test"})).status,403);
-  const page=await (await a.req("/billing/")).text();
+  const billResponse=await a.req("/billing/");
+  assert.equal(billResponse.headers.get("referrer-policy"),"same-origin");
+  const page=await billResponse.text();
   assert.match(page,/Test access: <strong>Not activated/);
   assert.match(page,/KSh 500 \/ 30 days/);
   const token=csrf(page), key=requestKey(page);
   assert.ok(token && key);
   assert.equal((await a.req("/billing/paystack/initialize",{csrf_token:token,plan:"starter",requestKey:key,amount:"1"})).status,400);
   assert.equal((await a.req("/billing/paystack/initialize",{plan:"starter",requestKey:key})).status,403);
+  assert.equal((await a.req("/billing/paystack/initialize",{csrf_token:token,plan:"starter",requestKey:key},{headers:{origin:"https://evil.example.test"}})).status,403);
   const first=await a.req("/billing/paystack/initialize",{csrf_token:token,plan:"starter",requestKey:key});
   assert.equal(first.status,303);assert.match(first.headers.get("location"),/^https:\/\/checkout\.paystack\.com\//);
   const ref=Object.keys(provider().orders)[0];

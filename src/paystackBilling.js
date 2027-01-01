@@ -22,7 +22,7 @@ export function verifyPaystackSignature(raw, signature, key) {
 export function createPaystackTestBilling({ store, secret, callbackUrl, prices, fetchImpl = fetch, clock = Date.now }) {
   requireValue(/^sk_test_[A-Za-z0-9]{20,}$/.test(secret || ""), "test-key-required");
   requireValue(store && typeof store.createPending === "function" && typeof store.find === "function" &&
-    typeof store.applyVerified === "function", "durable-store-required");
+    typeof store.applyVerified === "function" && typeof store.recordCheckout === "function", "durable-store-required");
   let callback;
   try { callback = new URL(callbackUrl); } catch {}
   requireValue(callback && callback.protocol === "https:" && !callback.username && !callback.password &&
@@ -59,13 +59,20 @@ export function createPaystackTestBilling({ store, secret, callbackUrl, prices, 
     return { tenantId: owner.tenantId.toLowerCase(), email: owner.email.toLowerCase() };
   }
 
-  async function initialize(owner, plan) {
+  async function initialize(owner, plan, requestKey = randomUUID()) {
     const { tenantId, email } = validateOwner(owner);
     requireValue(plans.includes(plan), "invalid-plan");
+    requireValue(typeof requestKey === "string" && tenantPattern.test(requestKey), "invalid-request-key");
     const pending = { reference: prefix + randomUUID(), tenantId, email, plan, amount: catalog[plan],
-      currency: "KES", createdAt: clock() };
+      currency: "KES", createdAt: clock(), requestKey };
     // Persist before the remote call: verification/reconciliation remains possible if checkout init times out.
-    await store.createPending(pending);
+    const intent = await store.createPending(pending);
+    if (!intent.created) {
+      const row = intent.row;
+      if (row.status === "settled") return { reference: row.reference, status: "settled", amount: row.amount, currency: "KES", mode: "test" };
+      return { reference: row.reference, status: "pending", authorizationUrl: row.authorizationUrl || null,
+        amount: row.amount, currency: "KES", mode: "test" };
+    }
     const data = await api("/transaction/initialize", { email, amount: pending.amount, currency: "KES",
       reference: pending.reference, callback_url: callback.toString(),
       metadata: { product: "nexus-pos", purpose: "saas_test_month" } });
@@ -74,7 +81,8 @@ export function createPaystackTestBilling({ store, secret, callbackUrl, prices, 
     try { checkout = new URL(data.authorization_url); } catch {}
     requireValue(checkout && checkout.origin === "https://checkout.paystack.com" &&
       !checkout.username && !checkout.password && checkout.pathname !== "/", "invalid-checkout-url");
-    return { reference: pending.reference, authorizationUrl: checkout.toString(), amount: pending.amount,
+    await store.recordCheckout(pending.reference, checkout.toString());
+    return { reference: pending.reference, status: "pending", authorizationUrl: checkout.toString(), amount: pending.amount,
       currency: "KES", mode: "test" };
   }
 

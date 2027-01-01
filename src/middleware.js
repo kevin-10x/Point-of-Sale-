@@ -14,7 +14,7 @@ export function attachGlobals(req, res, next) {
   }
 
   // Load current user
-  const userId = req.session.userId;
+  const userId = req.stageRuntime ? req.stageOwner?.id : req.session.userId;
   const rawUser = userId ? db.users.get(userId) : null;
   const currentUser = rawUser && rawUser.is_active ? hydrateUser(rawUser) : null;
   if (!currentUser && userId) {
@@ -32,6 +32,7 @@ export function attachGlobals(req, res, next) {
   };
   res.locals.csrfToken = req.session.csrfToken;
   res.locals.currentPath = req.path;
+  res.locals.saasStage = Boolean(req.stageRuntime);
   res.locals.flashes = req.session.flashes || [];
   req.session.flashes = [];
 

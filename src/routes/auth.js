@@ -15,7 +15,21 @@ router.get("/login", (req, res) => {
   return res.render("auth/login", { title: "Sign In" });
 });
 
-router.post("/login", (req, res) => {
+router.post("/login", (req, res, next) => {
+  if (req.stageRuntime) {
+    const owner = req.stageRuntime.identity.authenticate(String(req.body.username || "").trim().toLowerCase(), req.body.password);
+    if (!owner) {
+      res.locals.flashes = [{ category: "danger", message: "Sign-in failed. Verify the private staging credentials or try again later." }];
+      return res.status(401).render("auth/login", { title: "Sign In" });
+    }
+    return req.session.regenerate((error) => {
+      if (error) return next(error);
+      req.session.userId = owner.id;
+      req.session.stageAuthenticatedAt = Date.now();
+      req.session.cart = [];
+      req.session.save((e) => e ? next(e) : res.redirect("/dashboard/"));
+    });
+  }
   const username = (req.body.username || "").trim();
   const password = req.body.password || "";
 
@@ -114,4 +128,12 @@ router.get("/logout", requireLogin, (req, res) => {
   return res.redirect("/login");
 });
 
+router.post("/logout", requireLogin, (req, res, next) => {
+  if (!req.stageRuntime) return res.status(404).send("Not found");
+  req.session.destroy(error => {
+    if (error) return next(error);
+    res.clearCookie("nexus.stage.sid", { httpOnly: true, sameSite: "strict", path: "/" });
+    return res.redirect("/login");
+  });
+});
 export default router;

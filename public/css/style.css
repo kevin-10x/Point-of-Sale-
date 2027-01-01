@@ -1439,3 +1439,16 @@ html.dark .receipt-printer-slot {
   .receipt-paper::after { display: none !important; }
   .page-content { padding: 0 !important; }
 }
+
+/* Tiny local utility fallback for private staging, which disallows third-party CDN scripts/styles. */
+body.nexus-stage .w-100 { width: 100%; }
+body.nexus-stage .mb-2 { margin-bottom: .5rem; }
+body.nexus-stage .mb-3 { margin-bottom: 1rem; }
+body.nexus-stage .mb-4 { margin-bottom: 1.5rem; }
+body.nexus-stage .mt-2 { margin-top: .5rem; }
+body.nexus-stage .mt-4 { margin-top: 1.5rem; }
+body.nexus-stage .text-center { text-align: center; }
+body.nexus-stage .d-lg-none { display: inline-flex; }
+@media (min-width: 992px) { body.nexus-stage .d-lg-none { display: none; } }
+body.nexus-stage .plan-box .btn { min-height: 44px; white-space: normal; }
+body.nexus-stage .plan-box { overflow-wrap: anywhere; }

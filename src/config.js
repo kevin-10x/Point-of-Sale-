@@ -4,12 +4,13 @@ dotenv.config();
 
 export const config = {
   PORT: parseInt(process.env.PORT || "3000", 10),
-  HOST: "0.0.0.0",
+  SAAS_STAGE: process.env.NEXUS_SAAS_STAGE === "1",
+  HOST: process.env.NEXUS_SAAS_STAGE === "1" ? "127.0.0.1" : "0.0.0.0",
   SECRET_KEY: process.env.SECRET_KEY || "dev-secret-change-in-production",
   SESSION_LIFETIME_MS: 12 * 60 * 60 * 1000, // 12 hours
 
   // M-Pesa Daraja (Safaricom)
-  MPESA_ENABLED: (process.env.MPESA_ENABLED || "false").toLowerCase() === "true",
+  MPESA_ENABLED: process.env.NEXUS_SAAS_STAGE !== "1" && (process.env.MPESA_ENABLED || "false").toLowerCase() === "true",
   MPESA_ENVIRONMENT: process.env.MPESA_ENVIRONMENT || "sandbox",
   MPESA_CONSUMER_KEY: process.env.MPESA_CONSUMER_KEY || "",
   MPESA_CONSUMER_SECRET: process.env.MPESA_CONSUMER_SECRET || "",

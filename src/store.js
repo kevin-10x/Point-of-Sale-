@@ -10,7 +10,8 @@ class Table {
   }
 
   insert(data) {
-    const id = this.nextId++;
+    const id = data.id === undefined ? this.nextId++ : Number(data.id);
+    this.nextId = Math.max(this.nextId, id + 1);
     const record = { id, ...data };
     this.rows.set(id, record);
     return record;
@@ -550,4 +551,4 @@ export function seedInitialData() {
   }
 }
 
-seedInitialData();
+if (!config.SAAS_STAGE) seedInitialData();

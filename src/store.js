@@ -10,7 +10,8 @@ class Table {
   }
 
   insert(data) {
-    const id = this.nextId++;
+    const id = data.id === undefined ? this.nextId++ : Number(data.id);
+    this.nextId = Math.max(this.nextId, id + 1);
     const record = { id, ...data };
     this.rows.set(id, record);
     return record;
@@ -243,8 +244,8 @@ export function seedInitialData() {
     receipt_footer: "Thank you for shopping at Kipkoech Supermarket. Powered by Hauzral Technologies.",
     tax_rate: 0,
     subscription_plan: "standard",
-    subscription_status: "active",
-    subscription_expires_at: new Date(Date.now() + 24 * 24 * 60 * 60 * 1000),
+    subscription_status: "trial",
+    subscription_expires_at: null,
   });
 
   const mainBranch = createBranch({
@@ -429,7 +430,7 @@ export function seedInitialData() {
       points_redeemed: 0,
       payment_method: spec.method,
       split_breakdown: null,
-      mpesa_receipt_number: spec.receipt,
+      mpesa_receipt_number: null,
       status: "completed",
       notes: null,
       created_at: dt,
@@ -550,4 +551,4 @@ export function seedInitialData() {
   }
 }
 
-seedInitialData();
+if (!config.SAAS_STAGE) seedInitialData();

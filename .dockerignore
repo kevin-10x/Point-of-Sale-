@@ -19,3 +19,8 @@ database.db
 *.db-journal
 *.log
 README.md
+
+node_modules/
+.env.*
+*.sqlite
+*.sqlite-*

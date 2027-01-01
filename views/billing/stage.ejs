@@ -1,0 +1,47 @@
+<%- include('../partials/header', { title: 'Private test billing', pageTitle: 'Private test billing' }) %>
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Software subscription — private test stage</h1>
+    <p class="page-subtitle">Paystack sandbox • Kenyan shillings (KSh) • one-time 30-day renewal, no automatic deductions</p>
+  </div>
+</div>
+<div role="status" class="alert alert-warning mb-4">
+  Synthetic users only. Test payments never transfer real money, unlock production, or affect retail sales.
+  <% if (!enabled) { %>Checkout is disabled until the operator securely supplies a test key and HTTPS callback. <% } %>
+  Test access: <strong><%= access ? "Verified until " + formatDateTime(new Date(access.expiresAt), "DD MMM YYYY") : "Not activated" %></strong>.
+</div>
+<div class="plan-grid mb-4">
+  <% Object.entries(plans).forEach(([key,plan]) => { %>
+    <div class="plan-box">
+      <h2 class="surface-title"><%= plan.name %></h2>
+      <p class="plan-price">KSh <%= Number(plan.price).toLocaleString("en-KE") %> / 30 days</p>
+      <p>Sample software licence price, not a live commercial offer. Renew manually using the hosted test checkout.</p>
+      <form method="post" action="/billing/paystack/initialize">
+        <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+        <input type="hidden" name="plan" value="<%= key %>">
+        <input type="hidden" name="requestKey" value="<%= requestKeys[key] %>">
+        <button class="btn btn-primary w-100" <%= enabled ? "" : "disabled aria-disabled=true" %>>Open test checkout</button>
+      </form>
+    </div>
+  <% }) %>
+</div>
+<section class="surface-card">
+  <h2 class="surface-title">Saved test payment attempts</h2>
+  <p>Lost your connection? Return here to resume a saved checkout or check its status; a new page or retry cannot create another pending licence payment. Never enter a real phone number, card or OTP in test mode.</p>
+  <% if (!payments.length) { %><p>No payment attempts yet.</p><% } %>
+  <% payments.forEach(p => { %>
+    <article class="plan-box mb-2">
+      <strong><%= capitalize(p.plan) %> · KSh <%= (p.amount/100).toLocaleString("en-KE",{minimumFractionDigits:2}) %> · <%= p.status === "settled" ? "Verified (test)" : "Pending – not activated" %></strong>
+      <p class="mono" style="overflow-wrap:anywhere"><%= p.reference %></p>
+      <% if (p.status === "pending" && enabled) { %>
+        <% if (p.authorizationUrl) { %><a class="btn btn-outline-secondary" href="<%= p.authorizationUrl %>" rel="noreferrer">Resume same test checkout</a><% } %>
+        <form method="post" action="/billing/paystack/verify" class="mt-2">
+          <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+          <input type="hidden" name="reference" value="<%= p.reference %>">
+          <button class="btn btn-primary">Check payment</button>
+        </form>
+      <% } %>
+    </article>
+  <% }) %>
+</section>
+<%- include('../partials/footer') %>

@@ -6,12 +6,7 @@
       <div class="receipt-printer-slot no-print" aria-hidden="true"></div>
       <div class="receipt-paper receipt-animated" id="receipt">
         <div class="receipt-head">
-          <% if (sale.status !== 'refunded') { %>
-          <svg class="receipt-stamp no-print" viewBox="0 0 44 44" aria-hidden="true">
-            <circle cx="22" cy="22" r="20"/>
-            <path d="M14 22.5l5.5 5.5 10.5-11"/>
-          </svg>
-          <% } %>
+          <div role="status" style="border:2px solid #666;padding:.5rem;font-weight:700;margin-bottom:8px;">DEMO RECEIPT · NOT PROOF OF PAYMENT</div>
           <div class="receipt-shop"><%= shop.name %></div>
           <% if (shop.address) { %>
           <div style="font-size:12.5px; color:var(--text-muted); margin-top:4px;"><%= shop.address %></div>
@@ -80,11 +75,11 @@
 
       <% if (sale.amount_tendered !== null && sale.payment_method === 'cash') { %>
       <div class="summary-line">
-        <span>Cash received</span>
+        <span>Sample cash recorded</span>
         <span class="mono">KSh <%= formatMoney(sale.amount_tendered) %></span>
       </div>
       <div class="summary-line">
-        <span>Change returned</span>
+        <span>Sample change</span>
         <span class="mono">KSh <%= formatMoney(sale.change_due) %></span>
       </div>
       <% } %>
@@ -94,7 +89,7 @@
       <div style="font-size:12.5px; color:var(--text-secondary); display:flex; flex-direction:column; gap:4px;">
         <div class="d-flex justify-content-between">
           <span style="color:var(--text-muted);">Payment</span>
-          <span><%= sale.payment_method === 'account' ? 'ON ACCOUNT (CREDIT)' : sale.payment_method.toUpperCase() %><%= sale.mpesa_receipt_number ? ` · ${sale.mpesa_receipt_number}` : '' %></span>
+          <span><%= sale.payment_method === 'account' ? 'SYNTHETIC CREDIT' : sale.payment_method === 'cash' ? 'SYNTHETIC CASH' : 'UNVERIFIED DEMO ELECTRONIC ENTRY' %></span>
         </div>
         <% if (sale.payment_method === 'split' && sale.split_breakdown) { %>
         <div class="d-flex justify-content-between" style="padding-left:10px; font-size:12px;">

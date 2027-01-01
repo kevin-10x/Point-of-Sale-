@@ -28,6 +28,7 @@
     <button type="submit" class="btn btn-primary w-100 btn-lg">Sign In</button>
   </form>
 
+  <% if (!saasStage) { %>
   <div class="auth-demo-box">
     <div style="font-family:var(--font-body); font-weight:600; color:var(--text-secondary); margin-bottom:6px;">
       Demo accounts
@@ -49,6 +50,9 @@
   <p class="text-center mt-4 mb-0" style="font-size:13px; color:var(--text-muted);">
     New business? <a href="/register">Register your shop</a>
   </p>
+  <% } else { %>
+  <p>Private staging: use your offline-provisioned synthetic owner account. Registration and default demo users are disabled.</p>
+  <% } %>
   <p class="text-center mt-2 mb-0 auth-credit">A product of Hauzral Technologies</p>
 </div>
 

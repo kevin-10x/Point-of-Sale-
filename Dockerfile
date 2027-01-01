@@ -1,30 +1,20 @@
-FROM python:3.12-slim AS base
-
-# System deps
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    libpq-dev gcc curl \
-    && rm -rf /var/lib/apt/lists/*
+FROM node:24-bookworm-slim
 
 WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund && npm cache clean --force
 
-# Install Python dependencies first (layer cache)
-COPY requirements.txt requirements-docker.txt ./
-RUN pip install --no-cache-dir --upgrade pip \
-    && pip install --no-cache-dir -r requirements.txt -r requirements-docker.txt
+# Copy application files explicitly rather than importing local configuration, credentials, or test ledgers.
+COPY server.js ./
+COPY src ./src
+COPY public ./public
+COPY views ./views
 
-# Copy application source
-COPY . .
+ENV NODE_ENV=production PORT=3000
+USER node
+EXPOSE 3000
 
-# Environment
-ENV FLASK_APP=wsgi:app \
-    PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+ CMD ["node", "-e", "fetch('http://127.0.0.1:'+process.env.PORT+'/health').then(r=>{if(!r.ok)process.exitCode=1}).catch(()=>{process.exitCode=1})"]
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
-    CMD curl -f http://localhost:${PORT:-5000}/health || exit 1
-
-EXPOSE 5000
-
-# Entrypoint: init DB then start gunicorn
-CMD ["sh", "-c", "flask init-db && gunicorn --bind 0.0.0.0:${PORT:-5000} --workers 2 --timeout 120 --access-logfile - wsgi:app"]
+CMD ["node", "server.js"]

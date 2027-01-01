@@ -1,38 +1,18 @@
-<%
-  const extraScripts = `
-    <script src="/static/js/mpesa_pending.js"></script>
-    <script>
-      pollMpesaPayment(${payment.id}, {
-        successUrl: "/sales/receipt/0",
-        cancelUrl: "/sales/",
-        paymentType: "sale"
-      });
-    </script>`;
-%>
-<%- include('../partials/header', { title: 'M-Pesa Payment', pageTitle: 'M-Pesa Payment' }) %>
-
+<%- include('../partials/header', { title: 'M-Pesa payment unverified', pageTitle: 'M-Pesa payment unverified' }) %>
 <div class="row justify-content-center" style="margin-top:2.5rem;">
   <div class="col-md-5">
-    <div class="surface-card text-center">
+    <section class="surface-card text-center">
       <div class="surface-body" style="padding:36px 28px;">
-        <h1 style="font-size:20px; font-weight:700; margin-bottom:8px;">M-Pesa prompt sent</h1>
-        <p style="color:var(--text-muted); font-size:13.5px; margin-bottom:20px;">
-          Ask the customer to enter their M-Pesa PIN on<br>
-          <strong class="mono" style="color:var(--text);"><%= payment.phone_number %></strong>
-        </p>
-        <div class="mono" style="font-size:28px; font-weight:700; margin-bottom:4px;">
-          KSh <%= formatMoney(payment.amount) %>
+        <h1 style="font-size:20px; font-weight:700;">M-Pesa payment unverified</h1>
+        <div class="mono" style="font-size:28px; font-weight:700;">KSh <%= formatMoney(payment.amount) %></div>
+        <p class="mono">Previous demo attempt #<%= payment.id %></p>
+        <div role="status" class="alert alert-warning">
+          Electronic retail checkout is disabled. No new M-Pesa prompt is sent and this screen does not confirm any previous payment.
+          Do not ask anyone for a PIN or OTP. If money might have moved previously, reconcile with the shop's independently verified merchant records before collecting again.
         </div>
-        <p class="mono" style="font-size:12px; color:var(--text-muted); margin-bottom:24px;">Payment #<%= payment.id %></p>
-
-        <div id="statusBox" class="alert alert-info">
-          <span class="spinner-border spinner-border-sm me-2" role="status"></span>
-          Waiting for payment confirmation...
-        </div>
-        <a href="/sales/" class="btn btn-outline-secondary mt-2" id="backLink" style="display:none;">Back to Point of Sale</a>
+        <a href="/sales/" class="btn btn-outline-secondary mt-2">Back to Point of Sale</a>
       </div>
-    </div>
+    </section>
   </div>
 </div>
-
-<%- include('../partials/footer', { extraScripts }) %>
+<%- include('../partials/footer') %>

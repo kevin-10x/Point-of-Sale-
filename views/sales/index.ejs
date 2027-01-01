@@ -203,16 +203,17 @@
         <div class="mb-2">
           <label class="form-label" for="paymentMethod">Payment method</label>
           <select name="payment_method" class="form-select form-select-sm" id="paymentMethod">
-            <option value="cash">Cash</option>
-            <option value="mpesa">M-Pesa (STK Push)</option>
-            <option value="card">Card</option>
-            <option value="split">Split Payment</option>
-            <option value="account">Customer Account (Credit)</option>
+            <option value="cash">Synthetic cash sale record</option>
+            <option value="mpesa" disabled>M-Pesa unavailable</option>
+            <option value="card" disabled>Card unavailable</option>
+            <option value="split" disabled>Electronic split unavailable</option>
+            <option value="account">Synthetic customer account (credit)</option>
           </select>
+          <div class="form-text" role="status">Demo records only. No M-Pesa STK, card or other electronic payment is requested or confirmed. Do not enter or request a customer PIN, OTP, card or phone number for payment.</div>
         </div>
 
         <div class="mb-2" id="cashTenderGroup">
-          <label class="form-label" for="amountTendered">Cash received</label>
+          <label class="form-label" for="amountTendered">Sample cash received</label>
           <input type="number" id="amountTendered" name="amount_tendered" class="form-control form-control-sm mono" placeholder="Optional" min="0" step="1">
           <div class="d-flex gap-1 mt-1">
             <button type="button" class="btn btn-sm btn-outline-secondary js-cash-preset" data-amount="exact" style="flex:1; min-height:26px; padding:2px 6px; font-size:11.5px;">Exact</button>
@@ -222,33 +223,6 @@
           <div class="d-flex justify-content-between align-items-center mt-1" style="font-size:12px;">
             <span style="color:var(--text-muted);">Change due</span>
             <span id="changeDue" class="mono status-text ok">KSh 0</span>
-          </div>
-        </div>
-
-        <div class="mb-2" id="mpesaPhoneGroup" style="display:none;">
-          <label class="form-label" for="mpesaPhone">Customer M-Pesa phone</label>
-          <input type="tel" id="mpesaPhone" name="mpesa_phone" class="form-control form-control-sm mono" placeholder="0712345678">
-          <div class="form-text"><%= mpesaEnabled ? 'STK prompt will be sent to this number.' : 'Simulated mode active — completes immediately.' %></div>
-        </div>
-
-        <div class="mb-2" id="splitPaymentGroup" style="display:none;">
-          <div class="row g-2">
-            <div class="col-4">
-              <label class="form-label" for="splitCash">Cash</label>
-              <input type="number" id="splitCash" name="split_cash" class="form-control form-control-sm mono" min="0" step="1" value="0">
-            </div>
-            <div class="col-4">
-              <label class="form-label" for="splitMpesa">M-Pesa</label>
-              <input type="number" id="splitMpesa" name="split_mpesa" class="form-control form-control-sm mono" min="0" step="1" value="0">
-            </div>
-            <div class="col-4">
-              <label class="form-label" for="splitCard">Card</label>
-              <input type="number" id="splitCard" name="split_card" class="form-control form-control-sm mono" min="0" step="1" value="0">
-            </div>
-          </div>
-          <div class="d-flex justify-content-between align-items-center mt-1" style="font-size:12px;">
-            <span style="color:var(--text-muted);">Remaining to allocate</span>
-            <span id="splitRemaining" class="mono status-text warn">KSh 0</span>
           </div>
         </div>
 
@@ -296,7 +270,7 @@
             Save Quote
           </button>
           <button type="submit" class="btn btn-primary flex-grow-1" id="checkoutBtn" <%= cart.length === 0 ? 'disabled' : '' %>>
-            Complete Sale
+            Record demo sale
           </button>
         </div>
       </form>

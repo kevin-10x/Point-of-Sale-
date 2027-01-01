@@ -1,15 +1,13 @@
 import express from "express";
-import { config } from "../config.js";
 import { db, decorateProduct, decorateSale, getActiveSession } from "../store.js";
 import { flash, getShopId, isShopAccessible, requireLogin, requireRole } from "../middleware.js";
 import {
-  calculateSaleTotals,
   computeDiscount,
   createSaleFromCart,
   LOYALTY_POINT_VALUE,
   refundSale,
 } from "../utils.js";
-import { initiateSalePayment } from "../paymentHandlers.js";
+import { PAYMENT_UNAVAILABLE } from "../paymentHandlers.js";
 
 const router = express.Router();
 
@@ -98,7 +96,6 @@ router.get("/", requireLogin, (req, res) => {
     cartTotal: snapshot.subtotal,
     cartCount: snapshot.count,
     taxRate: snapshot.taxRate,
-    mpesaEnabled: config.MPESA_ENABLED,
   });
 });
 
@@ -331,77 +328,21 @@ router.post("/checkout", requireLogin, async (req, res) => {
   }
 
   const shopId = getShopId(req);
-  const paymentMethod = req.body.payment_method || "cash";
+  const paymentMethod = req.body.payment_method;
+  // Stale clients or forged requests cannot opt into a simulated online payment.
+  if (!["cash","account"].includes(paymentMethod) ||
+      ["mpesa_phone","mpesa_receipt_number","split_cash","split_mpesa","split_card"].some(field =>
+        req.body[field] !== undefined && req.body[field] !== "" && req.body[field] !== "0" && req.body[field] !== 0)) {
+    flash(req,"warning",PAYMENT_UNAVAILABLE);
+    return res.redirect(303,"/sales/");
+  }
   const discountRaw = Number(req.body.discount_amount) || 0;
   const discountType = req.body.discount_type === "percent" ? "percent" : "fixed";
   const customerId = req.body.customer_id ? parseInt(req.body.customer_id, 10) : null;
   const branchId = req.body.branch_id ? parseInt(req.body.branch_id, 10) : null;
   const notes = req.body.notes || null;
   const amountTendered = req.body.amount_tendered !== undefined ? req.body.amount_tendered : null;
-  const mpesaPhone = String(req.body.mpesa_phone || "").trim();
   const pointsToRedeem = Math.max(0, parseInt(req.body.points_to_redeem, 10) || 0);
-  const splitBreakdown =
-    paymentMethod === "split"
-      ? {
-          cash: Number(req.body.split_cash) || 0,
-          mpesa: Number(req.body.split_mpesa) || 0,
-          card: Number(req.body.split_card) || 0,
-        }
-      : null;
-
-  const { totalAmount: subtotal } = calculateSaleTotals(cart);
-  const manualDiscount = computeDiscount(subtotal, discountRaw, discountType);
-  let loyaltyDiscount = 0;
-  if (customerId && pointsToRedeem > 0) {
-    const cust = db.customers.get(customerId);
-    if (cust && cust.shop_id === shopId) {
-      const usablePts = Math.min(
-        cust.loyalty_points,
-        pointsToRedeem,
-        Math.floor(Math.max(0, subtotal - manualDiscount) / LOYALTY_POINT_VALUE)
-      );
-      loyaltyDiscount = usablePts * LOYALTY_POINT_VALUE;
-    }
-  }
-  const resolvedDiscount = Math.min(subtotal, manualDiscount + loyaltyDiscount);
-  const shop = db.shops.get(shopId);
-  const taxRate = shop ? Number(shop.tax_rate) || 0 : 0;
-  const afterDiscount = Math.max(0, subtotal - resolvedDiscount);
-  const payAmount = afterDiscount + (taxRate > 0 ? (afterDiscount * taxRate) / 100 : 0);
-
-  if (paymentMethod === "mpesa") {
-    if (payAmount < 1) {
-      flash(req, "warning", "M-Pesa amount must be at least KSh 1.");
-      return res.redirect("/sales/");
-    }
-    if (!mpesaPhone) {
-      flash(req, "danger", "Enter customer M-Pesa phone number.");
-      return res.redirect("/sales/");
-    }
-
-    try {
-      const payment = await initiateSalePayment({
-        shopId,
-        cashierId: req.currentUser.id,
-        phone: mpesaPhone,
-        amount: payAmount,
-        cartItems: cart,
-        discountAmount: resolvedDiscount,
-        customerId,
-        branchId,
-        notes,
-      });
-      if (payment.status === "completed") {
-        setCart(req, []);
-        flash(req, "success", "M-Pesa payment received. Sale completed.");
-        return res.redirect(`/sales/receipt/${payment.sale_id}`);
-      }
-      return res.redirect(`/sales/mpesa/${payment.id}`);
-    } catch (e) {
-      flash(req, "danger", e.message);
-      return res.redirect("/sales/");
-    }
-  }
 
   try {
     const sale = createSaleFromCart({
@@ -416,10 +357,9 @@ router.post("/checkout", requireLogin, async (req, res) => {
       branchId,
       notes,
       amountTendered,
-      splitBreakdown,
     });
     setCart(req, []);
-    flash(req, "success", `Sale #${sale.id} completed.`);
+    flash(req, "success", `Synthetic demo sale #${sale.id} recorded; not proof of payment.`);
     return res.redirect(`/sales/receipt/${sale.id}`);
   } catch (e) {
     flash(req, "danger", e.message || "Checkout failed. Please try again.");
@@ -440,7 +380,7 @@ router.post("/:saleId/refund", requireLogin, requireRole("owner", "manager"), (r
 
   try {
     refundSale(saleId, req.currentUser.id);
-    flash(req, "success", `Sale #${saleId} refunded and stock restored.`);
+    flash(req, "success", `Synthetic demo refund #${saleId} recorded and sample stock restored. No provider refund was made.`);
   } catch (e) {
     flash(req, "danger", e.message);
   }

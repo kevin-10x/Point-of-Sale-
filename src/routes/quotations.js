@@ -165,9 +165,11 @@ router.post("/:id/convert", requireLogin, (req, res) => {
     return res.redirect(`/quotations/${quote.id}`);
   }
 
-  const paymentMethod = ["cash", "mpesa", "card", "account"].includes(req.body.payment_method)
-    ? req.body.payment_method
-    : "cash";
+  const paymentMethod = req.body.payment_method;
+  if (!["cash","account"].includes(paymentMethod)) {
+    flash(req,"warning","Electronic payment unavailable in this demo. Quotation unchanged; no payment confirmed.");
+    return res.redirect(303,`/quotations/${quote.id}`);
+  }
   const branchId = req.body.branch_id ? parseInt(req.body.branch_id, 10) : null;
 
   try {
@@ -190,7 +192,7 @@ router.post("/:id/convert", requireLogin, (req, res) => {
 
     quote.status = "converted";
     quote.sale_id = sale.id;
-    flash(req, "success", `Quotation #${quote.id} converted to Sale #${sale.id}.`);
+    flash(req, "success", `Quotation #${quote.id} converted to synthetic demo sale #${sale.id}.`);
     return res.redirect(`/sales/receipt/${sale.id}`);
   } catch (e) {
     flash(req, "danger", e.message || "Could not convert quotation to sale.");

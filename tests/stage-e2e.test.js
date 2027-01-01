@@ -28,7 +28,7 @@ test("private existing app staging: persistent owner/session, tenant isolation, 
   const port = listener.address().port;
   await new Promise(resolve => listener.close(resolve));
   const origin = "http://127.0.0.1:" + port;
-  const env = { ...process.env, PORT:String(port), NEXUS_SAAS_STAGE:"1", NEXUS_STAGE_DIR:dir,
+  const env = { ...process.env, PORT:String(port), NEXUS_SAAS_STAGE:"1", NEXUS_STAGE_DIR:dir, NEXUS_BILLING_BACKEND:"isolated-test",
     SECRET_KEY:randomBytes(32).toString("hex"), MPESA_ENABLED:"true", NEXUS_PAYSTACK_TEST_ENABLED:"1",
     PAYSTACK_SECRET_KEY:fakeKey, PAYSTACK_CALLBACK_URL:"https://stage.example.test/billing/paystack/callback", NEXUS_FIXTURE_PATH:providerPath };
   let child;

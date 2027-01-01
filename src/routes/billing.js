@@ -6,7 +6,7 @@ import { flash, getShopId, requireLogin, requireRole } from "../middleware.js";
 
 const router = express.Router();
 
-router.get("/", requireLogin, requireRole("owner"), (req, res) => {
+router.get("/", requireLogin, requireRole("owner"), async (req, res) => {
   const shop = req.currentUser.shop;
   if (!shop) {
     return res.status(403).render("error", {
@@ -16,6 +16,25 @@ router.get("/", requireLogin, requireRole("owner"), (req, res) => {
     });
   }
 
+  if (req.stageRuntime?.backend === "central-test" && req.stageOwner) {
+    const central = req.stageRuntime.centralBilling;
+    let state = null, serviceUnavailable = false;
+    if (central) try {
+      state = await central.status(req.stageOwner);
+      req.session.centralLastPending = state.pending?.reference || null;
+      if (state.testPass.active) delete req.session.centralKeys;
+      if (!state.testPass.active && !state.pending && !req.session.centralKeys) {
+        req.session.centralKeys = { card:randomUUID(),mobile_money:randomUUID() };
+      }
+    } catch { serviceUnavailable = true; }
+    const canCheckout = Boolean(state && !state.testPass.active && !state.pending && req.session.centralKeys);
+    return res.render("billing/central-stage", {
+      title:"Private central test billing",pageTitle:"Private central test billing",
+      enabled:Boolean(central),state,serviceUnavailable,canCheckout,
+      requestKeys:req.session.centralKeys || {}, lastPending:req.session.centralLastPending || null,
+      dateEAT:value=>new Intl.DateTimeFormat("en-KE",{dateStyle:"medium",timeStyle:"short",timeZone:"Africa/Nairobi"}).format(new Date(value))+" EAT"
+    });
+  }
   if (req.stageRuntime && req.stageOwner) {
     const { ledger, billing } = req.stageRuntime;
     const access = ledger.access(req.stageOwner.tenantId);
@@ -49,6 +68,22 @@ function unavailable(_req, res) {
 }
 router.post("/subscribe", requireLogin, requireRole("owner"), unavailable);
 router.post("/paystack/initialize", requireLogin, requireRole("owner"), async (req, res) => {
+  if (req.stageRuntime?.backend === "central-test" && req.stageOwner) {
+    if (!req.stageRuntime.centralBilling) return unavailable(req,res);
+    if (Object.keys(req.body || {}).some(k=>!["csrf_token","requestKey","channel"].includes(k))) {
+      return res.status(400).json({error:"Only channel and request key accepted"});
+    }
+    const {channel,requestKey}=req.body;
+    if (!["card","mobile_money"].includes(channel) || typeof requestKey !== "string" ||
+        req.session.centralKeys?.[channel] !== requestKey) return res.status(409).json({error:"Reload billing before checkout"});
+    try {
+      const state=await req.stageRuntime.centralBilling.checkout(req.stageOwner,requestKey,channel);
+      req.session.centralLastPending=state.pending?.reference || null;
+      if (state.pending?.checkoutUrl) return res.redirect(303,state.pending.checkoutUrl);
+      flash(req,"warning",state.testPass.active?"Test pass already active; no new checkout":"Payment pending. Check the saved reference; do not initiate another.");
+    } catch { flash(req,"warning","Test checkout response unavailable. Reopen billing to recover the stored reference; do not pay twice."); }
+    return res.redirect(303,"/billing/");
+  }
   if (!req.stageRuntime?.billing || !req.stageOwner) return unavailable(req, res);
   if (Object.keys(req.body || {}).some(k => !["csrf_token", "plan", "requestKey"].includes(k))) {
     return res.status(400).json({ error: "Only plan selection and request key accepted" });
@@ -80,6 +115,21 @@ router.get("/paystack/callback", requireLogin, requireRole("owner"), (req,res) =
   return res.redirect(303,"/billing/");
 });
 router.post("/paystack/verify", requireLogin, requireRole("owner"), async (req,res) => {
+  if (req.stageRuntime?.backend === "central-test" && req.stageOwner) {
+    if (!req.stageRuntime.centralBilling) return unavailable(req,res);
+    if (Object.keys(req.body || {}).some(k=>!["csrf_token","reference"].includes(k))) return res.status(400).json({error:"Reference only"});
+    try {
+      const state=await req.stageRuntime.centralBilling.verify(req.stageOwner,req.body.reference);
+      req.session.centralLastPending=state.pending?.reference || null;
+      flash(req,state.verification==="confirmed"?"success":"warning",state.verification==="confirmed"?
+        "Verified test payment only. No production entitlement or retail sale changed.":"Still pending. Recheck later without paying again.");
+    } catch(error) {
+      if (error.code==="invalid-reference") return res.status(400).json({error:"Invalid payment reference"});
+      if (error.upstreamStatus===404) return res.status(404).json({error:"Payment not found"});
+      flash(req,"warning","Central verification not confirmed; reopen the saved reference before retrying.");
+    }
+    return res.redirect(303,"/billing/");
+  }
   if (!req.stageRuntime?.billing || !req.stageOwner) return unavailable(req,res);
   if (!ownsReference(req, req.body.reference)) return res.status(404).json({ error: "Payment not found" });
   try {

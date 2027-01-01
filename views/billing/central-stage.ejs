@@ -1,0 +1,52 @@
+<%- include('../partials/header', { title: 'Private central test billing', pageTitle: 'Private central test billing' }) %>
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Nexus POS — private central test billing</h1>
+    <p class="page-subtitle">Hauzral software licence • KSh 500 for 30 days • manual renewal only</p>
+  </div>
+</div>
+<div role="status" class="alert alert-warning mb-4">
+  Test mode / synthetic owners only. No real money, retail checkout or production entitlement.
+  <% if (!enabled) { %> Central checkout is disabled until the approved test service and per-app server assertion are securely configured. <% } %>
+  <% if (serviceUnavailable) { %> Central status unavailable. No payment or access presumed. Reload before retrying. <% } %>
+  Test access: <strong><%= state?.testPass.active ? "Verified until " + dateEAT(state.testPass.expiresAt) : serviceUnavailable ? "Unconfirmed" : "Not activated" %></strong>.
+</div>
+<section class="plan-box mb-4">
+  <h2 class="surface-title">Nexus POS software access</h2>
+  <p class="plan-price">KSh 500 / 30 days</p>
+  <p>Private approved test catalog. Renew manually by mobile money (M-Pesa where available in the test account) or card. No automatic deductions. This is not a launched public offer.</p>
+  <% for (const channel of ["mobile_money","card"]) { %>
+  <form method="post" action="/billing/paystack/initialize" class="mb-2">
+    <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+    <input type="hidden" name="channel" value="<%= channel %>">
+    <input type="hidden" name="requestKey" value="<%= requestKeys[channel] || '' %>">
+    <button type="submit" class="btn btn-primary w-100" <%= canCheckout ? "" : "disabled aria-disabled=true" %>>Open <%= channel === "mobile_money" ? "mobile money" : "card" %> test checkout</button>
+  </form>
+  <% } %>
+</section>
+<section class="surface-card">
+  <h2 class="surface-title">Payment status and recovery</h2>
+  <p>Lost your connection? Reload this page or check the saved reference. Never pay twice. Never enter a real phone number, card or OTP in test mode. A checkout redirect alone grants no access.</p>
+  <% if (state?.pending) { const p=state.pending; %>
+    <article class="plan-box mb-2">
+      <strong>KSh 500 · <%= p.channel === "mobile_money" ? "Mobile money" : "Card" %> · Pending – not activated</strong>
+      <p class="mono" style="overflow-wrap:anywhere"><%= p.reference %></p>
+      <% if (p.checkoutUrl) { %><a class="btn btn-outline-secondary" href="<%= p.checkoutUrl %>" rel="noreferrer">Resume same test checkout</a><% } else { %><p>Checkout initialization uncertain. Reconcile the saved reference in the test service; do not start another checkout.</p><% } %>
+      <form method="post" action="/billing/paystack/verify" class="mt-2">
+        <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+        <input type="hidden" name="reference" value="<%= p.reference %>">
+        <button class="btn btn-primary w-100">Check payment</button>
+      </form>
+    </article>
+  <% } else if (serviceUnavailable && lastPending) { %>
+    <p>Last seen pending reference (not verified): <span class="mono" style="overflow-wrap:anywhere"><%= lastPending %></span>.</p>
+  <% } else if (state && !state.receipt) { %><p>No saved payment yet.</p><% } %>
+  <% if (state?.receipt) { const r=state.receipt; %>
+    <article class="plan-box mb-2">
+      <strong>Verified test receipt · KSh 500</strong>
+      <p class="mono" style="overflow-wrap:anywhere"><%= r.reference %></p>
+      <p>Verified <%= dateEAT(r.verifiedAt) %> · Test only; production entitlement always false.</p>
+    </article>
+  <% } %>
+</section>
+<%- include('../partials/footer') %>
